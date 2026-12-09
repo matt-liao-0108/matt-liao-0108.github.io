@@ -13,9 +13,9 @@ header p{margin-top:9px}button{background:#e8f0ff;color:var(--blue);border:1px s
 #status{margin:22px 0 12px;color:var(--muted);font-size:13px;min-height:22px}#status.error{color:var(--amber)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.panel,.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:19px 21px;box-shadow:0 2px 8px #203e7508}.panel{margin-top:14px}.label{color:var(--muted);font-size:13px}.number{font-variant-numeric:tabular-nums;font-size:clamp(31px,5vw,47px);font-weight:620;letter-spacing:-.05em;line-height:1.35;margin:4px 0}.accent{color:var(--blue)}.row{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:12px}.row strong{color:var(--ink)}.row span{color:var(--muted)}
 #chart{display:block;width:100%;height:240px;margin-top:8px}#chart-detail{min-height:22px}
-.columns{display:grid;grid-template-columns:1.06fr 1fr;gap:14px}.columns .panel{min-width:0}.explain p{margin-top:10px}.table-wrap{overflow:auto}
+.close-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}.close-reading{margin:6px 0 2px;font-variant-numeric:tabular-nums}#allocation-rules>p{margin-top:6px}#allocation-rules td:last-child{white-space:normal}.explain p{margin-top:10px}.table-wrap{overflow:auto}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:500;font-size:13px}a{color:var(--blue)}footer{margin-top:16px;font-size:13px}
-@media(max-width:650px){main{padding:22px 13px}.grid,.columns{grid-template-columns:1fr}.card,.panel{padding:14px 15px}header{align-items:start}header button{white-space:nowrap}#chart{height:200px}}
+@media(max-width:650px){main{padding:22px 13px}.grid,.close-summary{grid-template-columns:1fr}.card,.panel{padding:14px 15px}header{align-items:start}header button{white-space:nowrap}#chart{height:200px}}
 
 header{padding:20px 0;border-bottom:1px solid var(--line)}.eyebrow{color:var(--blue);font-size:12px;letter-spacing:.15em;margin:0 0 8px}
 .card{background:linear-gradient(145deg,#eef4ff,var(--panel) 75%)}.card .number{margin-top:8px}
@@ -52,9 +52,30 @@ header{padding:20px 0;border-bottom:1px solid var(--line)}.eyebrow{color:var(--b
   <div class="card"><p class="label">最新 z 值</p><p class="number accent" id="z">—</p><p class="muted" id="zone">等待数据</p></div>
   <div class="card"><p class="label">已生效的创业板信号仓位</p><p class="number" id="weight">—</p><p class="muted" id="red-weight">按月末收盘更新</p></div>
 </section>
-<section class="panel">
-  <h2>正式收盘与月末检查</h2>
-  <div class="row"><span id="official">—</span><span id="month">—</span></div>
+<div class="close-summary">
+  <section class="panel">
+    <h2>最近交易日正式收盘</h2>
+    <p class="close-reading" id="official">等待数据</p>
+    <p class="muted">用于跟踪走势，只有月末最后一个交易日的收盘值才用于换仓。</p>
+  </section>
+  <section class="panel">
+    <h2>上次月末策略判断</h2>
+    <p class="close-reading" id="month">等待数据</p>
+    <p class="muted">策略从这次月末判断继承仓位。<a href="#allocation-rules">查看换仓规则</a></p>
+  </section>
+</div>
+<section class="panel" id="allocation-rules" aria-labelledby="allocation-heading">
+<h2 id="allocation-heading">月末换仓规则</h2>
+<p class="muted">每天计算 z，只在每月最后一个交易日按正式收盘 z 决定创业板仓位。其余交易日沿用上次仓位，剩余仓位配置中证红利全收益。</p>
+<div class="table-wrap"><table>
+<thead><tr><th>月末 z</th><th>创业板仓位</th></tr></thead>
+<tbody>
+<tr><td>z ≤ −1.5</td><td>全仓创业板（100%）</td></tr>
+<tr><td>−1.5 &lt; z ≤ −1</td><td>至少 50%，已有 100% 就继续持有</td></tr>
+<tr><td>−1 &lt; z &lt; +1</td><td>维持上次仓位</td></tr>
+<tr><td>+1 ≤ z &lt; +1.5</td><td>至多 50%，已有 0% 就继续持有红利</td></tr>
+<tr><td>z ≥ +1.5</td><td>设为 0%，全部切到红利</td></tr>
+</tbody></table></div>
 </section>
 <section class="panel" aria-label="交互图表">
   <div class="panel-head chart-head"><h2>创红比与指标走势</h2><div class="chart-controls" id="period" aria-label="时间周期">
@@ -102,26 +123,12 @@ header{padding:20px 0;border-bottom:1px solid var(--line)}.eyebrow{color:var(--b
   <p class="muted phase-note">仓位指创业板权重，剩余资金配置红利。按该权重加权两只指数的每日收益并复利，月末信号从下一交易日的日收益开始计入。未计交易费和滑点；日期为收益计算的收盘起止点。</p>
   <div class="table-wrap"><table><thead><tr><th>区间起止</th><th>创业板 / 红利</th><th>模拟区间收益</th></tr></thead><tbody id="phases"><tr><td colspan="3">等待数据</td></tr></tbody></table></div>
 </section>
-<div class="columns">
 <section class="panel explain">
 <h2>信号怎么计算</h2>
 <p><strong>先算比值，再算 z。</strong>用创业板价格指数收盘点位除以中证红利全收益指数收盘点位，得到 R。将当天 ln(R) 与此前 1250 个共同交易日的均值比较，再除以上述窗口的总体标准差。窗口从前一交易日往回数。</p>
 <p><strong>每天算，月末才判断。</strong>只以每月最后交易日正式收盘 z 更新信号仓位。从全红利开始回放，历史不足 1250 天时仍持有红利。页面仓位由规则推算。遇到月末工作日休市，待下一月首个正式收盘数据到达后确认上月信号。</p>
 <p><strong>盘中值是估算。</strong>用上一正式交易日的全收益点位，乘以红利价格指数相对昨收的变化比例。盘中越线仅显示所处区间。等全收益日线发布后，页面显示正式收盘值。</p>
 </section>
-<section class="panel">
-<h2>月末仓位规则</h2>
-<div class="table-wrap"><table>
-<thead><tr><th>月末 z</th><th>创业板仓位</th></tr></thead>
-<tbody>
-<tr><td>z ≤ −1.5</td><td>设为 100%</td></tr>
-<tr><td>−1.5 &lt; z ≤ −1</td><td>至少 50%，已有 100% 就继续持有</td></tr>
-<tr><td>−1 &lt; z &lt; +1</td><td>维持上次仓位</td></tr>
-<tr><td>+1 ≤ z &lt; +1.5</td><td>至多 50%，已有 0% 就继续持有红利</td></tr>
-<tr><td>z ≥ +1.5</td><td>设为 0%，全部切到红利</td></tr>
-</tbody></table></div>
-</section>
-</div>
 <section class="panel">
 <h2>最近发生的仓位变化</h2>
 <div class="table-wrap"><table><thead><tr><th>月末日期</th><th>收盘 z</th><th>创业板仓位</th><th>触发规则</th></tr></thead><tbody id="changes"><tr><td colspan="4">等待数据</td></tr></tbody></table></div>
@@ -479,8 +486,8 @@ async function update() {
     get('weight').textContent=pct(data.weight);
     get('red-weight').textContent='全收益红利 '+pct(100-data.weight);
     const o=data.official,m=data.latest_month;
-    get('official').textContent='正式收盘 '+o.date+'  ·  比值 '+num(o.ratio,4)+'  ·  z '+num(o.z);
-    get('month').textContent=m?'最近月末 '+m.date+'  ·  z '+num(m.z)+'  ·  '+m.rule:'暂无已确认月末';
+    get('official').textContent=o.date+'  ·  比值 '+num(o.ratio,4)+'  ·  z '+num(o.z);
+    get('month').textContent=m?m.date+'  ·  z '+num(m.z)+'  ·  '+m.rule:'暂无已确认月末';
     get('status').classList.toggle('error',!!data.warnings.length);
     get('status').textContent='检查于 '+data.as_of.slice(0,19).replace('T',' ')+'（北京时间）'+
        (data.warnings.length?'  ·  '+data.warnings.join(' '):'');
