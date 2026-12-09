@@ -1,0 +1,35 @@
+name: Update Chuanghong closing data
+
+on:
+  schedule:
+    - cron: '18 7,8,10 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: chuanghong-closing-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Export latest official closes
+        run: python3 chuanghong/export_data.py
+      - name: Publish data update
+        run: |
+          git add chuanghong/data.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update Chuanghong closing data'
+          git pull --rebase origin main
+          git push origin HEAD:main
