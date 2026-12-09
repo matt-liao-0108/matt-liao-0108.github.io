@@ -124,7 +124,7 @@ def calculate(rows):
     return {'official': official, 'weight': weight,
             'latest_month': decisions[-1] if decisions else None,
             'changes': changes[-8:], 'phases': phases,
-            'points': points[-252:], 'monthly': list(monthly.values()), 'annual': list(annual.values()),
+            'points': points, 'monthly': list(monthly.values()), 'annual': list(annual.values()),
             'observations': len(rows), 'first_date': rows[0][0],
             'simulation_closes': rows, 'allocation_changes': changes}
 

@@ -41,6 +41,17 @@ header{padding:20px 0;border-bottom:1px solid var(--line)}.eyebrow{color:var(--b
 .sim-status{margin-top:12px}.sim-status.error{color:var(--amber)}
 .sim-total th,.sim-total td{font-weight:650;border-bottom:0}
 @media(max-width:650px){.simulator-form{grid-template-columns:repeat(2,minmax(0,1fr))}.simulator-form label:first-child{grid-column:1/-1}}
+
+.range-head{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:14px;font-size:13px}
+.range-actions{display:flex;gap:6px}.range-actions button{font-size:12px;padding:4px 9px}
+.range-track{position:relative;height:42px;margin:8px 15px 0 62px;border:1px solid var(--line);border-radius:6px;background:#f1f5fc;touch-action:none}
+#range-overview{display:block;width:100%;height:100%;border-radius:inherit}
+.range-window{position:absolute;top:-1px;bottom:-1px;border:1px solid #527ecf;background:#88afff36;cursor:grab}
+.range-window:active{cursor:grabbing}
+.range-handle{position:absolute;top:50%;transform:translate(-50%,-50%);width:14px;height:34px;padding:0;border:1px solid #527ecf;border-radius:4px;background:#fff;cursor:ew-resize}
+.range-handle::after{content:"";display:block;width:4px;height:12px;margin:auto;border-inline:1px solid #527ecf}
+.range-handle:focus-visible,.range-window:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media(max-width:650px){.range-track{margin-inline:16px}.range-handle{width:20px}}
 </style>
 </head>
 <body>
@@ -96,6 +107,21 @@ header{padding:20px 0;border-bottom:1px solid var(--line)}.eyebrow{color:var(--b
     <div id="chart-tooltip" aria-hidden="true" hidden></div>
   </div>
   <p id="chart-detail" class="muted"></p>
+  <div id="chart-range" hidden>
+    <div class="range-head">
+      <span class="muted" id="range-dates"></span>
+      <div class="range-actions">
+        <button type="button" id="range-all">全部历史</button>
+        <button type="button" id="range-reset">重置区间</button>
+      </div>
+    </div>
+    <div class="range-track" id="range-track">
+      <canvas id="range-overview" aria-hidden="true"></canvas>
+      <div class="range-window" id="range-window" tabindex="0" role="slider" aria-label="平移时间区间"></div>
+      <button class="range-handle" id="range-start" type="button" role="slider" aria-label="区间起点"></button>
+      <button class="range-handle" id="range-end" type="button" role="slider" aria-label="区间终点"></button>
+    </div>
+  </div>
 </section>
 <section class="panel" aria-label="模拟买入">
   <h2>模拟买入 · 持有到现在</h2>
@@ -149,11 +175,117 @@ function zone(z) {
   if (z >= 1) return '处于至多半仓创业板区间';
   return z < 0 ? '相对过去偏低 · 维持区间' : '相对过去偏高 · 维持区间';
 }
-function series() {
+function fullSeries() {
   if(!dataSet)return [];
   return dataSet[{minute:'intraday',day:'points',month:'monthly',year:'annual'}[period]] || [];
 }
 function chartTime(p){return p.time || p.date;}
+
+const rangeByPeriod=new Map();
+const rangeTrack=get('range-track');
+let rangeDrag=null;
+
+function rangeBounds(count){
+  const range=rangeByPeriod.get(period);
+  const last=count-1;
+  if(!range)return [period==='day'?Math.max(0,count-252):0,last];
+  const end=Math.min(range.end ?? last,last);
+  return [Math.min(range.start,Math.max(0,end-1)),end];
+}
+
+function series(){
+  const points=fullSeries();
+  const [start,end]=rangeBounds(points.length);
+  return points.slice(start,end+1);
+}
+
+function renderRange(){
+  const points=fullSeries(), last=points.length-1;
+  get('chart-range').hidden=last<1;
+  if(last<1)return;
+  const [start,end]=rangeBounds(points.length);
+  const pos=i=>100*i/last+'%';
+  const window=get('range-window');
+  window.style.left=pos(start);
+  window.style.width=pos(end-start);
+  get('range-dates').textContent=chartTime(points[start])+' 至 '+chartTime(points[end])+' · '+(end-start+1)+' 个数据点';
+  for(const [id,index,min,max,label] of [
+    ['range-start',start,0,end-1,chartTime(points[start])],
+    ['range-end',end,start+1,last,chartTime(points[end])],
+    ['range-window',start,0,last-(end-start),chartTime(points[start])+' 至 '+chartTime(points[end])]
+  ]){
+    const slider=get(id);
+    if(id!=='range-window')slider.style.left=pos(index);
+    slider.setAttribute('aria-valuemin',min);
+    slider.setAttribute('aria-valuemax',max);
+    slider.setAttribute('aria-valuenow',index);
+    slider.setAttribute('aria-valuetext',label);
+  }
+}
+
+function drawRangeOverview(){
+  const canvas=get('range-overview'), points=fullSeries();
+  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio || 1;
+  canvas.width=w*dpr;canvas.height=h*dpr;
+  if(points.length<2 || !w || !h)return;
+  const ctx=canvas.getContext('2d');
+  const values=points.map(p=>p.ratio), min=Math.min(...values), max=Math.max(...values);
+  ctx.scale(dpr,dpr);ctx.strokeStyle='#5c7db5';ctx.lineWidth=1;ctx.beginPath();
+  values.forEach((value,i)=>{
+    const x=i*w/(values.length-1), y=h-4-(value-min)/(max-min || 1)*(h-8);
+    if(i===0)ctx.moveTo(x,y);
+    else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+}
+
+function setRange(start,end,last){
+  rangeByPeriod.set(period,{start,end:end===last?null:end});
+  selected=null;
+  renderRange();draw();
+}
+
+function moveRange(part,delta,start,end,last){
+  if(part==='range-start')start=Math.min(end-1,Math.max(0,start+delta));
+  else if(part==='range-end')end=Math.min(last,Math.max(start+1,end+delta));
+  else {
+    const span=end-start;
+    start=Math.min(last-span,Math.max(0,start+delta));
+    end=start+span;
+  }
+  setRange(start,end,last);
+}
+
+rangeTrack.addEventListener('pointerdown', event=>{
+  const part=event.target.id;
+  if(event.button!==0 || !['range-start','range-end','range-window'].includes(part))return;
+  const [start,end]=rangeBounds(fullSeries().length);
+  rangeDrag={part,start,end,x:event.clientX,pointer:event.pointerId,period};
+  rangeTrack.setPointerCapture(event.pointerId);
+});
+rangeTrack.addEventListener('pointermove',event=>{
+  if(rangeDrag?.pointer!==event.pointerId || rangeDrag.period!==period)return;
+  const {part,start,end,x}=rangeDrag;
+  const last=fullSeries().length-1;
+  const delta=Math.round((event.clientX-x)*last/rangeTrack.clientWidth);
+  moveRange(part,delta,start,end,last);
+});
+rangeTrack.addEventListener('lostpointercapture',()=>{rangeDrag=null;});
+rangeTrack.addEventListener('keydown',event=>{
+  const last=fullSeries().length-1;
+  const delta={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1,
+    PageDown:-Math.max(1,Math.round(last/10)),PageUp:Math.max(1,Math.round(last/10)),
+    Home:-last,End:last}[event.key];
+  if(delta===undefined)return;
+  event.preventDefault();
+  moveRange(event.target.id,delta,...rangeBounds(last+1),last);
+});
+get('range-all').addEventListener('click',()=>setRange(0,fullSeries().length-1,fullSeries().length-1));
+get('range-reset').addEventListener('click',()=>{
+  rangeByPeriod.delete(period);selected=null;renderRange();draw();
+});
+new ResizeObserver(drawRangeOverview).observe(rangeTrack);
+
 function signalAction(change){
   if(change.from===0)return '买入';
   if(change.weight===0)return '清仓';
@@ -207,7 +339,7 @@ function draw() {
   const note=document.createElement('span');
   note.textContent=period==='minute'?first.date.slice(0,4)+'-'+first.date.slice(4,6)+'-'+first.date.slice(6)+' · 红利全收益分时为估算':
     period==='month'?'每月最后一条正式收盘，进行中的月份取最新收盘':
-    period==='year'?'每年最后一条正式收盘，进行中的年份取最新收盘':'最近 252 个交易日正式收盘';
+    period==='year'?'每年最后一条正式收盘，进行中的年份取最新收盘':'日线正式收盘';
   legend.append(note);
   if(signals.size)legend.append(period==='day'?'标记为创业板加减仓，红利作相反调整':'标记为当期内的调仓，悬停看两边仓位');
   if(metric==='indices')legend.append('以当前视图首点为基准，比较累计涨跌幅');
@@ -296,7 +428,7 @@ function setControls(){
   });
 }
 get('period').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  period=b.dataset.value;if(period==='minute'&&metric==='strategy')metric='ratio';selected=null;setControls();draw();});
+  period=b.dataset.value;if(period==='minute'&&metric==='strategy')metric='ratio';selected=null;setControls();renderRange();drawRangeOverview();draw();});
 get('metric').addEventListener('click',e=>{const b=e.target.closest('button');if(!b || b.disabled)return;
   metric=b.dataset.value;selected=null;setControls();draw();});
 get('chart-signals').addEventListener('change',draw);
@@ -497,7 +629,7 @@ async function update() {
       for(const value of [d.date,num(d.z),pct(d.from)+' → '+pct(d.weight),d.rule])row.insertCell().textContent=value;
     }
     if(!data.changes.length){const cell=tbody.insertRow().insertCell();cell.colSpan=4;cell.textContent='暂无仓位变化';}
-    dataSet=data;renderPhases(data.phases);draw();
+    dataSet=data;renderRange();drawRangeOverview();renderPhases(data.phases);draw();
     const dateInput=get('sim-date');
     dateInput.min=data.simulation_closes[0][0];
     dateInput.max=data.official.date;
