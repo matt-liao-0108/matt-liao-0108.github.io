@@ -161,7 +161,7 @@ header{padding:20px 0;border-bottom:1px solid var(--line)}.eyebrow{color:var(--b
 <h2>最近发生的仓位变化</h2>
 <div class="table-wrap"><table><thead><tr><th>月末日期</th><th>收盘 z</th><th>创业板仓位</th><th>触发规则</th></tr></thead><tbody id="changes"><tr><td colspan="4">等待数据</td></tr></tbody></table></div>
 </section>
-<footer class="muted">数据来自 <a href="https://www.csindex.com.cn/#/indices/family/detail?indexCode=H00922">中证指数</a> 和 <a href="https://qt.gtimg.cn/q=sz399006,sh000922">腾讯行情</a>。盘中报价每 30 秒刷新。正式日线由 GitHub Actions 在收盘后更新，页面每 4 分钟检查一次。</footer>
+<footer class="muted">数据来自 <a href="https://www.csindex.com.cn/#/indices/family/detail?indexCode=H00922">中证指数</a> 和 <a href="https://qt.gtimg.cn/q=sz399006,sh000922">腾讯行情</a>。盘中报价每 30 秒刷新。正式日线由 GitHub Actions 在收盘后更新，页面每分钟检查收盘数据版本，切回页面时立即检查。</footer>
 </main>
 <script>
 const get = id => document.getElementById(id);
@@ -526,7 +526,8 @@ get('sim-apply').addEventListener('click',()=>{
 const DATA_URL='https://raw.githubusercontent.com/matt-liao-0108/matt-liao-0108.github.io/main/chuanghong/data.json?history=full';
 const LIVE_URL='https://qt.gtimg.cn/q=sz399006,sh000922';
 const MINUTE_URL='https://proxy.finance.qq.com/ifzqgtimg/appstock/app/minute/query?code=';
-let closingData=null, lastClosingCheck=0;
+let closingData=null, lastClosingCheck=0, closingVersion='';
+const versionURL=DATA_URL.split('data.json')[0]+'version.txt';
 async function readJSON(url){
   const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(6500)});
   if(!response.ok)throw new Error('行情请求失败 '+response.status);
@@ -544,18 +545,31 @@ async function readClosingHistory(url){
   return data;
 }
 async function officialData(){
-  if(closingData && Date.now()-lastClosingCheck<240000)return closingData;
-  let latest;
-  try{latest=await readClosingHistory(DATA_URL);}
-  catch{
-    try{latest=await readClosingHistory('./data.json?history=full');}
-    catch(error){
-      if(closingData)return closingData;
-      throw error;
+  const now=Date.now();
+  if(closingData && now-lastClosingCheck<60000 && lastClosingCheck)return closingData;
+  const force=!lastClosingCheck;
+  lastClosingCheck=now;
+  let version='';
+  try{
+    const response=await fetch(versionURL+'?t='+now,{cache:'no-store',signal:AbortSignal.timeout(4500)});
+    if(response.ok)version=(await response.text()).trim();
+    if(!force && closingData && version && version===closingVersion)return closingData;
+  }catch{ /* Fall back to reading the full history. */ }
+  try{
+    const latest=await readClosingHistory(DATA_URL+'&v='+(force || !version ? now : version));
+    if(!closingData || latest.official.date>=closingData.official.date){
+      closingData=latest;
+      closingVersion=version;
+    }
+  }catch{
+    try{
+      const backup=await readClosingHistory('./data.json?t='+now);
+      if(!closingData || backup.official.date>=closingData.official.date)closingData=backup;
+    }catch(error){
+      if(!closingData)throw error;
+      lastClosingCheck=0;
     }
   }
-  lastClosingCheck=Date.now();
-  if(!closingData || latest.official.date>=closingData.official.date)closingData=latest;
   return closingData;
 }
 async function liveQuotes(){
@@ -611,6 +625,13 @@ async function onlineSnapshot(){
   const beijing=new Date(now.getTime()+8*3600000).toISOString().slice(0,19);
   let estimate=null;
   const g=quotes?.['399006'],r=quotes?.['000922'];
+  if(g?.time && stampDay(g.time)>data.official.date){
+    if(Number(g.time.slice(8,12))>=1500 || stampDay(g.time)<beijing.slice(0,10)){
+      warnings.push(stampDay(g.time)+' 正式收盘数据待同步，目前更新至 '+data.official.date);
+    }else if(Math.abs(g.previous-data.official.growth)>=0.02){
+      warnings.push('前一交易日数据待同步，目前更新至 '+data.official.date);
+    }
+  }
   if(g && r && r.previous>0 && g.value>0 && r.value>0 &&
       stampDay(g.time)===beijing.slice(0,10) && stampDay(r.time)===stampDay(g.time) &&
       Math.abs(stampMs(g.time)-stampMs(r.time))<=120000 && stampDay(g.time)>data.official.date){
@@ -658,7 +679,14 @@ async function update() {
     get('status').textContent='刷新失败 · '+error.message+(dataSet?'  ·  页面保留上次显示值':'');
   }finally{busy=false;get('refresh').disabled=false;}
 }
-get('refresh').addEventListener('click',update);
+function refreshNow(){
+  lastClosingCheck=0;
+  update();
+}
+get('refresh').addEventListener('click',refreshNow);
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)refreshNow();
+});
 update();setInterval(update,30000);
 </script>
 </body>
