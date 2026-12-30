@@ -2,6 +2,8 @@
 import json
 import re
 import subprocess
+import os
+import update_sx
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -82,7 +84,8 @@ def validate(draws):
                 or not all(type(n) is int and 1 <= n <= 33 for n in reds)
                 or type(blue) is not int or not 1 <= blue <= 16):
             raise ValueError(f"Invalid winning numbers: {issue}")
-        if (not re.fullmatch(r"https://www\.cwl\.gov\.cn/c/[0-9]{4}/[0-9]{2}/[0-9]{2}/[0-9]+\.shtml", draw["link"])
+        if (not (re.fullmatch(update_sx.LINK, draw["link"]) or (
+                draw.get("source") == "sx" and draw["link"] == update_sx.INDEX))
                 or type(draw["pool"]) is not int or draw["pool"] < 0
                 or len(draw["prizes"]) != 6 or type(draw["special"]) not in (bool, type(None))
                 or any(v is not None and (type(v) is not int or v <= 0)
@@ -127,21 +130,54 @@ def refresh(history):
     for draw in fresh:
         old = existing.get(draw["issue"])
         if old and draw != old:
-            raise ValueError(f"Check changed CWL announcement: {draw['issue']}")
-    result = [d for d in fresh if d["issue"] > latest] + history
+            if (old.get("source") != "sx" or not update_sx.compare(old, draw)
+                    or old["special"] != draw["special"]):
+                raise ValueError(f"Check changed CWL announcement: {draw['issue']}")
+            existing[draw["issue"]] = draw
+    result = [d for d in fresh if d["issue"] > latest] + list(existing.values())
     validate(result)
     return result
 
 
+def report_failure(name, err):
+    # The GitHub checks UI exposes annotations even when the job log is not accessible.
+    reason = type(err).__name__
+    if isinstance(err, subprocess.CalledProcessError):
+        reason += f" (curl {err.returncode})"
+    elif isinstance(err, json.JSONDecodeError):
+        reason += f" at char {err.pos}"
+    elif isinstance(err, (KeyError, ValueError)):
+        reason += " " + str(err).replace("%", "%25").replace("\r", " ").replace("\n", " ")[:130]
+    print(f"::warning::{name} unavailable. {reason}", flush=True)
+
+
 def main():
     history = json.loads(OUTPUT.read_text()) if OUTPUT.exists() else []
-    result = refresh(history)
+    if history:
+        validate(history)
+    site = '中国福彩网'
+    try:
+        result = refresh(history)
+    except (subprocess.SubprocessError, KeyError, ValueError, TypeError) as err:
+        report_failure('CWL', err)
+        if str(err).startswith("Check changed CWL"):
+            raise
+        site = '陕西福彩'
+        try:
+            result = update_sx.refresh(history, validate)
+        except (subprocess.SubprocessError, KeyError, ValueError, TypeError) as secondary:
+            report_failure('Shaanxi', secondary)
+            raise
     if result != history:
         payload = ",\n".join(json.dumps(d, separators=(",", ":")) for d in result)
         tmp = OUTPUT.with_suffix(".json.tmp")
         tmp.write_text("[\n" + payload + "\n]\n", encoding="utf-8")
         tmp.replace(OUTPUT)
-    print(f"Checked CWL at {datetime.now(BEIJING).isoformat(timespec='seconds')}")
+    status = f"{site} · {result[0]['issue']} 期 · 北京时间 {datetime.now(BEIJING).isoformat(timespec='seconds')}"
+    print(f"::notice::{status}", flush=True)
+    if os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+            print(status, file=summary)
     print(f"SSQ {result[0]['issue']} | {len(result)} draws | +{len(result) - len(history)}")
 
 

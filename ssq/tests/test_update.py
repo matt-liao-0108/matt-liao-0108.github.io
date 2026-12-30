@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import update
+import update_sx
 
 
 class TestUpdate(unittest.TestCase):
@@ -40,6 +41,28 @@ class TestUpdate(unittest.TestCase):
                     dict(link='https://example.org/'), dict(pool=-1)):
             with self.assertRaises(ValueError):
                 update.validate([dict(self.rows[0], **bad)])
+
+    def test_provincial_fallback_and_full_upgrade(self):
+        rows = [d for d in self.rows if d["issue"] <= "2026150"]
+        def provincial(d):
+            grades = [dict(jd=str(i+1), jbtz=dict(dzjj=str(v or 0), zjzs=str(int(bool(v)))))
+                      for i, v in enumerate(d["prizes"])]
+            # This provincial code is also used for a conditional promotional award.
+            grades.append(dict(jd="fyj", jbtz=dict(dzjj="5", zjzs="100")))
+            return dict(qh=d["issue"], kjsj=d["date"], kjjgqq=" ".join(map(str, d["reds"][::-1])),
+                        kjjghq=str(d["blue"]), zjqkjd=grades, jcje=f"{d['pool']:,}")
+        feeds = list(map(provincial, rows[:2]))
+        backfilled = update_sx.refresh(rows[1:], update.validate, feeds)
+        self.assertFalse(backfilled[0]["special"])
+        self.assertTrue(backfilled[0]["promotionsPending"])
+        self.assertTrue(update_sx.compare(rows[0], backfilled[0]))
+        with patch.object(update, "fetch", return_value=rows[:30]):
+            self.assertEqual(update.refresh(backfilled), rows)
+        feeds[-1]["jcje"] = "0"
+        with self.assertRaises(ValueError):
+            update_sx.refresh(rows[1:], update.validate, feeds)
+        with self.assertRaises(ValueError):
+            update_sx.supplement({"zjqkjd":[]}, rows[0], dict(pool=1_500_000_000, special=False))
 
     def test_actual_annual_reset(self):
         rows = self.rows
