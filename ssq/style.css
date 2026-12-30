@@ -372,3 +372,18 @@ td:last-child,th:last-child{text-align:right}
 .liveactions{margin-left:0}
 .liveactions button{font-size:12px;min-height:27px}
 }
+
+#termPlan{margin-top:12px;padding:14px 16px;background:#f4f7ff;border-radius:12px}
+#termPlan .params{margin:0;gap:10px}
+#termPlan label{flex:1;min-width:0;white-space:nowrap;font-size:13px}
+#termPlan input,#termPlan select{margin-top:7px;max-width:100%;min-width:0;width:100%;display:block;background:white;padding:7px 9px;height:40px;border-radius:8px;border:1px solid #ced8ee}
+#termPlan small{display:block;color:var(--muted);font-size:13px}
+.termLinks{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;margin:10px 0 6px}
+.termLinks button{font-size:13px}
+.termLinks a,.fine a{color:var(--accent)}
+@media(max-width:560px){
+ #termPlan{padding:11px}
+ #termPlan .params{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ #termPlan .params label:first-child{grid-column:1/-1}
+ #termPlan .params label{width:100%}
+}

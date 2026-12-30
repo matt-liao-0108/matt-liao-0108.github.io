@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f7fc">
+<title>每期五注，长期能赚钱吗？ · 双色球助手</title>
+<link rel="icon" href="./logo.svg"><link rel="stylesheet" href="./profit.css">
+<link rel="stylesheet" href="./long.css"><script type="module" src="./long-report.mjs"></script>
+</head>
+<body>
+<header><div class="wrap top">
+  <a href="./" class="brand"><img src="logo.svg" width="32" height="32" alt="">双色球助手</a>
+  <nav aria-label="报告目录"><a href="#compare">期限对比</a><a href="#lab">逐期模拟</a><a href="#methods">计算方法</a></nav>
+  <a class="back" href="./profit.html">单期盈利回测 ↗</a>
+</div></header>
+<main class="wrap">
+<div class="intro">
+  <div class="caption">双色球　/　长期累计回测　·　<span id="scope">读取历史区间…</span></div>
+  <h1>每期五注，最后赚钱的概率有多大？</h1>
+  <p>每期固定 10 元，全部期数买完之后，累计税前基本奖金超过总票款才算盈利。中间中过奖，也可能最终亏损。</p>
+</div>
+<p id="loadState" role="status">正在读取计算结果…</p>
+<noscript>请启用 JavaScript 查看数据和逐期模拟。</noscript>
+<div hidden id="report">
+  <section>
+    <div class="line">
+      <h2>到期盈亏</h2>
+      <div class="tabs" id="modes" role="group" aria-label="五注限制"><button data-mode="unique" aria-pressed="true">五注互不重复</button><button data-mode="repeat" aria-pressed="false">允许整注重复</button></div>
+    </div>
+    <div class="shortcuts termChoices" id="choices" role="group" aria-label="回测期限"></div>
+    <div class="heroGrid">
+      <div>
+        <div class="caption" id="caption"></div>
+        <div class="mainNumber"><strong id="prob"></strong><span>最终盈利概率</span></div>
+        <div class="facts" id="facts"></div>
+        <p id="delta"></p>
+      </div>
+      <div class="recipe">
+        <h3>同样的票款，四种规则</h3>
+        <div id="bars"></div>
+        <p class="sub" id="champ"></p>
+      </div>
+    </div>
+    <p id="risk" class="caution"></p>
+    <div class="line sub" id="tune"><span id="simulation"></span><a id="make" href="./?plan=long#generate">试算长期五注 →</a></div>
+  </section>
+  <section id="compare">
+    <div class="line"><h2>期限不同，排名也会变</h2><button class="link" id="export">下载对比表 ↓</button></div>
+    <p>下表都截至同一期，每行从对应的历史起点重新计算。点期数可切换上方结果与下方模拟。</p>
+    <div class="scroll stackRows" id="lengths"></div>
+    <p class="tip" id="why"></p>
+    <details id="ranking"><summary>展开全部规则排名</summary><div class="line filters"><label>查找规则<input type="search" id="filterRule" placeholder="如 七红、同蓝"></label><button class="link" id="downloadRules">下载所选期限排名 ↓</button></div>
+    <div class="scroll stackRows rulesGrid" id="allRules"></div><p class="sub">固定方案在整段中沿用相同搭配。普通随机和原单期规则一并列作对照。相同文字可能对应不同的号码重叠方式，编号标识具体结构。</p></details>
+    <details id="audit"><summary>对照 100 万轮真实号码回放，按热号选会更好吗？</summary>
+      <p>这里单独列出五注互异的动态组和十个对照组。每组用历史号码逐期核奖，单独抽取 100 万条选号路径。区间只反映重复抽样的误差，未包含未来的不确定性。</p>
+      <div class="scroll" id="empirical"></div>
+      <p class="sub" id="heat"></p>
+    </details>
+    <details><summary>换一个开始日期，结果还稳定吗？</summary>
+      <p>在每个可用起点重算 150、450、750、1,500 期，另按自然年分组。每一行是该类窗口中各次盈利概率的分布。</p>
+      <div class="scroll" id="stability"></div>
+      <p id="overlap" class="sub"></p>
+    </details>
+  </section>
+  <section id="lab">
+    <div class="line"><h2>用真实开奖号码逐期回放</h2><button id="exportPath" class="link" disabled>导出这次模拟 ↓</button></div>
+    <p>模拟用一组固定随机数，在每次开奖前组合五注。可换一组重新跑，也可用同一组比较不同规则。</p>
+    <div class="line filters">
+      <label>规则<select id="method"><option value="dynamic">动态组合</option><option value="champ">本期限最佳固定方案</option><option value="adaptive">原单期规则</option><option value="uniform">普通随机</option></select></label>
+      <label>截止<select id="end"><option value="report">报告截止期</option><option value="latest">最新完整公告</option></select></label>
+      <button id="newSample">换一组模拟</button><button class="link" id="restore">还原第 1 组</button>
+    </div>
+    <div class="line"><p id="sampleStatus" class="sub" role="status">正在载入…</p><button class="link" id="reloadSample">重读开奖</button></div>
+    <div id="path" hidden>
+      <div id="totals" class="metrics"></div>
+      <div class="line graphTop"><h3>累计净额 <small>元</small></h3><span id="hoverText"></span></div>
+      <div class="graph"><canvas id="curve" role="img" aria-label="逐期累计净额折线，使用下方滑块可逐期查看"></canvas></div>
+      <div class="dates"><span id="startDate"></span><span id="endDate"></span></div>
+      <div class="browse"><button id="before" aria-label="前一期">‹</button><input id="step" type="range" min="1" aria-label="选择回放期次" step="1"><button id="after" aria-label="后一期">›</button></div>
+      <div class="line" id="drawMeta"></div>
+      <div id="numbers"></div>
+      <p id="shape" class="sub"></p>
+      <p class="sub">彩色号码表示命中。折线反映这一次模拟，未读取或更改个人购票记录。切换至最新完整公告后，上方统计报告仍保留原有截止日期。</p>
+    </div>
+  </section>
+  <section class="sources" id="methods">
+    <h2>规则怎么选，概率怎么算？</h2>
+    <h3>先定总期数，成本全程不变</h3>
+    <p>每期 5 注单式，每注 2 元。动态规则根据剩余期数、此前累计奖金和已知的本期奖制，选择五注共用多少红球和蓝球。每期都均匀重新分配球号，不挑冷热号。已超过全程票款时，模拟仍沿用上一种搭配买到结束。</p>
+    <h3>用当时能知道的信息选组合</h3>
+    <p>先对每种五注搭配计算 17,721,088 种可能开奖下的整组奖金分布。由最后一期开始往前算，选出让期末盈利概率最高的候选。计划时假定未来各期为常规期，头两奖足以覆盖全期票款。本期若满足福运奖条件，就按特别规定重新比较。</p>
+    <p>评估时才逐期代入历史奖制和实际公布的二等奖金额，按元累计。五注互异组比较 88 种固定结构，允许重复组扩到 153 种，另加普通随机和原单期规则作对照。这里的排名仅适用于候选库和上述假设。</p>
+    <h3>中奖、回本、盈利各算各的</h3>
+    <p>奖金等于全程票款记作回本。中位数把所有可能结果分成两半，不代表平均收益。每种搭配只改变几注同时中奖的机会，无法增加单注的平均回报。</p>
+    <p id="caveat"></p>
+    <p>依据 <a href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/" target="_blank" rel="noopener">中国福彩网开奖公告 ↗</a>、<a href="https://www.zhcw.com/c/2026-01-29/557266.shtml" target="_blank" rel="noopener">双色球规则 ↗</a> 和 <a href="https://www.sxfc.gov.cn/c/2026-11-03/37870096.shtml" target="_blank" rel="noopener">2026 年派奖说明 ↗</a>。实际兑奖以当期官方公告为准。</p>
+  </section>
+</div>
+</main>
+<footer class="wrap"><a href="./">返回双色球助手</a><span>历史模拟仅供研究，无法预测下期号码。请理性购彩。</span></footer>
+</body></html>

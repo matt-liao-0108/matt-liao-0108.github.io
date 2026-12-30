@@ -1,5 +1,5 @@
 import {pollInterval,readArchive,checkSources,localStamp,sourceURL} from './lib/live.mjs'
-import {plannedFive,variants,specialFor} from './lib/profit.mjs'
+import {plannedFive,variants,specialFor,issueRandom} from './lib/profit.mjs'
 import {initReplay} from './lib/replay.mjs?v=5'
 import {initHistory,nextIssue} from './lib/history.mjs?v=5'
 let ledger,updateReplay
@@ -154,7 +154,7 @@ $('rules').onclick=()=>openDialog('玩法说明',`<h3>双色球 · 单式兑奖<
 <table><thead><tr><th>奖级</th><th>命中红球 + 蓝球</th><th>单注基本奖金</th></tr></thead><tbody>
 ${[['一等奖','6 + 1','按当期公告'],['二等奖','6 + 0','按当期公告'],['三等奖','5 + 1','3,000 元'],['四等奖','5 + 0 或 4 + 1','200 元'],['五等奖','4 + 0 或 3 + 1','10 元'],['六等奖','0–2 + 1','5 元'],['福运奖','3 + 0（特别规定期）','5 元']].map(row=>'<tr>'+row.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')}</tbody></table>
 <p>浮动奖金、特别规定和限额赔付以当期公告为准。兑奖页按单倍单式计算，不包含整票派奖。本站不提供购票或奖金领取服务。</p>
-<h3>我的记录</h3><p>在组合页勾选实际购买的号码，或进入我的记录手动补录，核对期号和倍数后保存。开奖数据更新后会自动核奖。记录仅在本浏览器保存，请定期导出备份。</p><h3>五注盈亏组合</h3><p>每期用上期奖池余额和福运奖状态判断是否切换方案。五注共 10 元，合计得 10 元回本，超过才算盈利。少选几注、额外购入或改变倍数后，页面给出的组合概率不再适用。<a href="./profit.html">查看规则与回测 ↗</a></p><h3>组合生成</h3><p>按最新收录的开奖期向前统计，与兑奖所选期号无关。每注一等奖概率均为 1 / 17,721,088。历史冷热和遗漏无法预测未来开奖。</p><a href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/" target="_blank" rel="noopener">查看中国福彩网 ↗</a>`)
+<h3>我的记录</h3><p>在组合页勾选实际购买的号码，或进入我的记录手动补录，核对期号和倍数后保存。开奖数据更新后会自动核奖。记录仅在本浏览器保存，请定期导出备份。</p><h3>五注盈亏组合</h3><p>每期用上期奖池余额和福运奖状态判断是否切换方案。五注共 10 元，合计得 10 元回本，超过才算盈利。少选几注、额外购入或改变倍数后，页面给出的组合概率不再适用。<a href="./profit.html">查看单期规则 ↗</a></p><h3>长期累计五注</h3><p>以选定期限的全部票款为成本，按剩余期数、已获奖金和本期奖制调整五注之间的重复程度。每期仍花 10 元，单注中奖概率不变。<a href="./long.html">查看长期模拟 ↗</a></p><h3>组合生成</h3><p>按最新收录的开奖期向前统计，与兑奖所选期号无关。每注一等奖概率均为 1 / 17,721,088。历史冷热和遗漏无法预测未来开奖。</p><a href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/" target="_blank" rel="noopener">查看中国福彩网 ↗</a>`)
 
 const methods={
  decay:'统计最近 200 期，起始权重为 1，最近一期出现加 1，每往前 5 期，增加的权重减半。历史回测略高于随机，尚不能证明有预测优势。',
@@ -176,7 +176,12 @@ function showStats(){
  $('distribution').innerHTML=list.map(x=>`<div class="stat">${ball(x.n,blueStats?'blue':'')}<i><span style="width:${x[sort]*100/max}%"></span></i><span>${x.count}</span><span>${x.gap}</span></div>`).join('')
  $('distribution').scrollTop=0
 }
-let generatedIssue,generatedSource
+let generatedIssue,generatedSource,refreshSerial=0
+if(new URLSearchParams(location.search).get('plan')==='long'){
+ $('strategy').value='term'
+ const count=new URLSearchParams(location.search).get('n')
+ if([...$('termCount').options].some(o=>o.value===count))$('termCount').value=count
+}
 function planInfo(special){
  if(special===null)return {
    name:'下期奖制待核实',info:'上一期的奖池或福运奖信息不完整，已暂停生成这组参考号。',risk:'',odds:''
@@ -189,10 +194,11 @@ function planInfo(special){
  const odds=['理论盈利概率','回本概率','亏损概率'].map((label,i)=>'<span>'+label+'<b>'+values[i]+'</b></span>').join('')
  return {name,info,risk,odds}
 }
-function refresh(fixed=false){
+async function refresh(fixed=false){
+ const serial=++refreshSerial
 
  const mode=$('strategy').value
- const profit=mode==='profit',variant=$('variant').value
+ const profit=mode==='profit',term=mode==='term',variant=$('variant').value
  const period=mode==='decay'||(profit&&variant==='adaptiveDecay')?200:
    profit&&['adaptiveFreq','adaptiveGap'].includes(variant)?50:0
  if(period&&!$('period').disabled)$('period').dataset.previous=$('period').value
@@ -200,18 +206,46 @@ function refresh(fixed=false){
  else if($('period').disabled)$('period').value=$('period').dataset.previous
  $('period').disabled=!!period
  $('weightRow').hidden=!profit
+ $('termPlan').hidden=!term
  $('restoreGroup').disabled=fixed
- const spread=mode==='spread'||profit
+ const spread=mode==='spread'||profit||term
  if(spread&&!$('size').disabled){$('size').dataset.previous=$('size').value;$('size').value='5'}
  if(!spread&&$('size').disabled)$('size').value=$('size').dataset.previous
  $('size').disabled=spread
  generatedIssue=nextIssue(data[0])
  $('through').textContent='参考第 '+generatedIssue+' 期'
  $('modeOdds').hidden=!profit
- $('reportLink').href=profit?'./profit.html':'./backtest.html'
+ $('reportLink').href=term?'./long.html':profit?'./profit.html':'./backtest.html'
  $('groupTitle').textContent=profit?(fixed?'本期固定五注':'本期另抽五注'):'参考组合'
  $('run').disabled=false
- if(profit){
+ if(term){
+   const n=Number($('termCount').value),done=$('termDone').valueAsNumber,cash=$('termCash').valueAsNumber
+   const special=specialFor(generatedIssue,data[0])
+   $('termDone').max=n-1
+   $('groupTitle').textContent='长期模拟 · 五注互异'
+   generated=[]
+   $('picks').replaceChildren()
+   $('all').disabled=$('copyall').disabled=$('savePicks').disabled=$('run').disabled=true
+   $('explain').textContent='正在读取五注规则…'
+   try{
+     const {getPolicy,decide,makeTickets,describe}=await import('./lib/term.mjs')
+     const env=await getPolicy()
+     if(serial!==refreshSerial)return
+     const layout=decide(env,n,done,cash,special)
+     if(layout){
+       const name=env.study.names[layout.id]
+       generated=makeTickets(layout,fixed?issueRandom(generatedIssue):Math.random)
+       generatedSource='长期模拟 · '+n+'期 · '+name
+       $('explain').textContent='第 '+(done+1)+' / '+n+' 期 · '+name+'。'+describe(layout)+'整段总票款 '+money(n*10)+'，累计奖金超过总票款才算盈利。历史样本中从零开始的盈利概率约 '+(100*env.study.terms[n].unique.p).toFixed(3)+'%，仍很可能亏损。'
+       $('run').disabled=false
+     }else{
+       $('explain').textContent='累计奖金已超过整个模拟期的票款。目标已达成，未生成新组合。'
+     }
+   }catch(e){
+     if(serial!==refreshSerial)return
+     $('explain').textContent=e.message||'读取失败，请稍后重试'
+   }
+ }else if(profit){
    const special=specialFor(generatedIssue,data[0])
    const plan=planInfo(special)
    generatedSource='五注组合 · '+(special?'福运奖':'常规')+' · '+variants[variant]+(fixed?' · 固定':' · 另抽')
@@ -272,9 +306,13 @@ $('colors').onclick=e=>{
 $('freq').onclick=()=>{sort='count';showStats()}
 $('gap').onclick=()=>{sort='gap';showStats()}
 $('run').onclick=()=>refresh(false)
+for(const id of ['termDone','termCash','termCount','termReset']){
+ const event=id==='termReset'?'click':id==='termCount'?'change':'input'
+ $(id).addEventListener(event,()=>refresh(true))
+}
 $('strategy').onchange=$('variant').onchange=$('restoreGroup').onclick=()=>refresh(true)
 $('size').onchange=()=>refresh()
-$('period').onchange=()=>$('strategy').value==='profit'?showStats():refresh()
+$('period').onchange=()=>['profit','term'].includes($('strategy').value)?showStats():refresh()
 function switchPlan(single){
  toggle('planSwitch',single)
  $('onePanel').hidden=!single
@@ -354,7 +392,8 @@ async function pollDraws(force=false,initial=false){
    $('liveTime').textContent='本次检查 '+localStamp(result.at)+' 北京时间'
    const next=result.rows
    const previous=data[0]
-   const changed=previous.issue!==next[0].issue||next.some((d,i)=>!!d.provisional!==!!data[i]?.provisional||d.source!==data[i]?.source)
+   const changed=previous.issue!==next[0].issue||next.some((d,i)=>!!d.provisional!==!!data[i]?.provisional||d.source!==data[i]?.source||
+     d.link!==data[i]?.link||d.promotionsPending!==data[i]?.promotionsPending)
    if(!changed)return
    const keep=checkDraw?.issue
    const followLatest=(!keep||keep===previous.issue)&&!ticket.reds.length&&!ticket.blue&&!$('text').value.trim()
@@ -364,7 +403,7 @@ async function pollDraws(force=false,initial=false){
    showDraw($('check').hidden?data[0]:checkDraw)
    if(!$('history').hidden)ledger.render()
    // Never silently change selected numbers or associate them with a different issue.
-   if((generated.length&&!picked().length&&$('strategy').value==='profit')||(!generated.length&&!$('generate').hidden))refresh(true)
+   if((generated.length&&!picked().length&&['profit','term'].includes($('strategy').value))||(!generated.length&&!$('generate').hidden))refresh(true)
    else if(generated.length){
      showStats()
      if(generatedIssue!==nextIssue(data[0]))$('through').textContent='仍为第 '+generatedIssue+' 期，重新生成可更新'
