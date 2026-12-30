@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mergeRecords, nextIssue, parseBackup, summarize } from '../lib/history.mjs'
+import { initHistory, mergeRecords, nextIssue, parseBackup, summarize } from '../lib/history.mjs'
 
 const draw = {issue:'2026150', date:'2026-12-29', reds:[5,7,15,18,27,32], blue:3,
   prizes:[7791586,100935,3000,200,10,5], special:false, bonus6:5}
@@ -121,4 +121,72 @@ test('近期加权、幸运尾数及原生成方法，生成合法且整注不�
       assert.ok(t.blue>=1&&t.blue<=16)
     }
   }
+})
+
+// 每注的红球均未命中。调整命中蓝球的注数，分别得到 0、5、10、15 元。
+const fiveOf=(issue,n)=>Array.from({length:5},(_,i)=>add({
+  issue,reds:[1,2,3,4,6,8+i],blue:i<n?draw.blue:16,multiple:1,source:i===0?'首页参考':'手动补录'
+}))
+const atIssue=issue=>({...draw,issue})
+
+test('同一期跨来源汇总，净额严格大于零才盈利，只有恰好 5 注单倍纳入对照',()=>{
+  const records=[
+    ...fiveOf('2026150',3),...fiveOf('2026149',2),...fiveOf('2026148',1),
+    add({issue:'2026147',multiple:5}), // 1 注 5 倍，投入也为 10 元
+    ...fiveOf('2026146',0).map((r,i)=>i===0?{...r,multiple:2}:r), // 5 注，非全部单倍
+    ...fiveOf('2026145',0),add({issue:'2026145',multiple:1,blue:12}) // 整期第 6 注
+  ]
+  const s=summarize(records,['2026150','2026149','2026148','2026147','2026146','2026145'].map(atIssue))
+  assert.deepEqual(s.issues.get('2026150'),{n:5,cost:10,prize:15,net:5,status:'profit'})
+  assert.equal(s.issues.get('2026149').status,'even')
+  assert.equal(s.issues.get('2026148').net,-5)
+  assert.deepEqual(s.fiveSingles,{settled:3,profit:1,even:1,loss:1,rate:1/3,
+    net:0,waiting:0,missing:0,unknown:0})
+  assert.deepEqual(s.overall,{settled:6,profit:2,even:1,loss:3,rate:2/6,
+    net:-9,waiting:0,missing:0,unknown:0})
+})
+
+test('单注金额未知时整期待核实，未开奖与未收录分别列出，不进入分母',()=>{
+  const pending=fiveOf('2026151',3)
+  const unverified=fiveOf('2026149',4)
+  unverified[4].reds=draw.reds
+  const records=[...pending,...unverified,...fiveOf('2024100',0)]
+  const draws=[draw,{...atIssue('2026149'),prizes:[]}]
+  const s=summarize(records,draws)
+  assert.deepEqual(s.fiveSingles,{settled:0,profit:0,even:0,loss:0,rate:null,
+    net:null,waiting:1,missing:1,unknown:1})
+  assert.equal(s.issues.get('2026149').prize,null)
+  assert.equal(s.issues.get('2026149').status,'unknown')
+  const updated=summarize(records,[atIssue('2026151'),...draws])
+  assert.equal(updated.overall.rate,1)
+  assert.equal(updated.fiveSingles.net,5)
+  assert.equal(updated.fiveSingles.waiting,0)
+  assert.equal(updated.fiveSingles.unknown,1)
+  assert.equal(updated.net,null)
+  assert.equal(summarize([],draws).overall.rate,null)
+})
+
+test('同一期跨页和仅筛选中奖号码时，行头始终显示整期净额',t=>{
+  const records=Array.from({length:26},(_,i)=>add({
+    reds:[1,2,3,4,6,7+i],blue:i===0?draw.blue:16,multiple:1
+  }))
+  const fake={document:{getElementById:()=>({})},localStorage:{getItem:()=>backup(records)}}
+  for(const [name,value] of Object.entries(fake)){
+    const original=Object.getOwnPropertyDescriptor(globalThis,name)
+    Object.defineProperty(globalThis,name,{value,configurable:true})
+    t.after(()=>original?Object.defineProperty(globalThis,name,original):delete globalThis[name])
+  }
+  const root={querySelector:()=>({scrollIntoView(){}})}
+  const click=dataset=>root.onclick({target:{closest:()=>({dataset})}})
+  initHistory({root,draws:[draw],icon:()=>''}).render()
+  const header=/整期 26 注 · 投入 ¥52 · 奖金 ¥5 · 亏损（净额 −¥47）/
+  assert.match(root.innerHTML,header)
+  assert.match(root.innerHTML,/1 \/ 2/)
+  click({hr:'next'})
+  assert.match(root.innerHTML,/2 \/ 2/)
+  assert.match(root.innerHTML,header)
+  click({filter:'won'})
+  assert.equal(root.innerHTML.match(/class="hr-line"/g).length,1)
+  assert.match(root.innerHTML,header)
+  assert.match(root.innerHTML,/盈利 0 期 · 回本 0 期 · 亏损 1 期/)
 })

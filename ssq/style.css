@@ -296,3 +296,58 @@ td:last-child,th:last-child{text-align:right}
  #hits strong{font-size:15px}
  .refdetail{gap:7px 14px}
 }
+
+/* 固定五注与单注参考 */
+.futureHead{flex-wrap:wrap;gap:10px;margin-bottom:14px}
+#fivePanel{display:grid;grid-template-columns:clamp(335px,39%,420px) minmax(0,1fr);gap:clamp(20px,4vw,60px);align-items:center}
+#fiveRows{display:grid;gap:8px;align-content:center}
+#fiveRows .balls{justify-content:space-between;gap:4px}
+#fiveRows .ball{--size:clamp(29px,2.6vw,35px);font-size:15px}
+#fiveRows .balls>b{color:#65738a;width:22px;font-weight:600;font-size:13px}
+#fiveRows .balls:nth-child(4){border-top:1px dashed #dce3f4;padding-top:8px}
+.planNotes{border-left:1px solid var(--line);padding-left:clamp(20px,3vw,45px)}
+.planNotes p,#modeOdds small{color:#586983;font-size:13px;line-height:1.7;display:block;margin:5px 0}
+.odds:not(:empty){display:flex;gap:12px;margin:11px 0;justify-content:space-between;border-radius:11px;background:#f4f7ff;padding:11px 14px}
+.odds span{font-size:13px;color:#596881;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.odds b{font-size:17px;color:#1c345e}
+.odds span:first-child b{color:#234fd3}
+.planTools{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;margin-top:12px}
+.planTools a{margin-right:auto;font-size:13px}
+.planTools .primary{width:auto;height:37px;padding:0 14px;letter-spacing:0;font-size:14px;border-radius:9px}
+#modeOdds{margin:0 0 14px}
+#fivePanel button:disabled,.generator .primary:disabled{opacity:.6;cursor:default}
+@media(max-width:1110px){
+ .odds span{display:grid;justify-items:center;gap:1px}.odds:not(:empty){justify-content:space-around}
+ .planTools{gap:8px 13px}.planTools button{font-size:13px}
+}
+@media(max-width:865px){
+ #fivePanel{grid-template-columns:1fr;gap:16px}
+ #fiveRows{max-width:480px;width:100%;margin:auto}
+ .planNotes{padding:15px 0 0;border-top:1px solid var(--line);border-left:none}
+ #fiveRows .ball{--size:clamp(25px,7.3vw,35px)}
+}
+@media(max-width:570px){
+ .futureHead{margin-bottom:12px;gap:6px}
+ .futureHead h2{font-size:16px}
+ #planSwitch button{font-size:12px;padding:5px 7px}
+ #future{padding-left:2px;font-size:12px}
+ #fiveRows .balls>b{width:14px;font-size:12px}
+ #fiveRows .ball{font-size:13px}
+ .planNotes h3{font-size:15px}
+ .odds:not(:empty){padding:9px 5px;gap:4px}
+ .odds span{font-size:12px}.odds b{font-size:16px}
+ .planTools{gap:7px}.planTools a{font-size:12px}
+ .planTools .primary{padding:0 10px}
+ #copyFive svg{display:none}
+ .params label:has(#strategy){flex:1.45}
+ .generator .panelhead{flex-wrap:wrap}
+}
+@media(max-width:365px){
+ #fiveRows .balls{gap:2px}#fiveRows .ball{font-size:12px}
+ .planTools a{width:100%}.planTools{justify-content:space-between}
+}
+#weightRow,#weightRow label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#weightRow{justify-content:space-between;margin:13px 0 0;font-size:13px;color:var(--muted)}
+#weightRow select{width:auto;padding:6px 9px;color:var(--text)}
+#restoreGroup:disabled{display:none}
+#suggestion #onePanel .proposal{padding-top:4px}

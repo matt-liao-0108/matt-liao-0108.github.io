@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f7fc">
+<title>每期 5 注，哪种搭配更容易盈利？ · 双色球助手</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="profit.css">
+<script type="module" src="profit-report.mjs"></script>
+</head>
+<body>
+<header><div class="wrap top">
+  <a href="./" class="brand"><img src="logo.svg" width="32" height="32" alt="">双色球助手</a>
+  <nav aria-label="报告目录"><a href="#compare">规则对比</a><a href="#periods">跨期盈亏</a><a href="#details">逐期回放</a></nav>
+  <a class="back" href="./#generate">返回组合生成 ↗</a>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <div class="caption">双色球 · 五注回测　 /　 2013.01.01 — 2026.12.29</div>
+    <h1>每期 5 注，哪种搭配更容易盈利？</h1>
+    <p>每注 2 元，总成本 10 元。5 注合计奖金超过 10 元才算盈利，恰好 10 元算回本。</p>
+  </div>
+  <p id="loading" role="status">正在读取回测结果…</p>
+  <noscript>请启用 JavaScript 查看图表和逐期结果。</noscript>
+  <div id="ready" hidden>
+    <section class="hero" id="rule">
+      <div class="line">
+        <h2>单期盈利概率最高的搭配</h2>
+        <div class="tabs" id="regime" role="group" aria-label="选择奖制">
+          <button aria-pressed="true">常规期</button><button aria-pressed="false">福运奖期</button>
+        </div>
+      </div>
+      <div class="heroGrid">
+        <div>
+          <div class="mainNumber"><strong id="topRate"></strong><span>单期盈利概率</span></div>
+          <p id="referenceRate"></p>
+          <div id="stack" aria-hidden="true"></div>
+          <div id="outcomes"></div>
+          <p class="caution" id="risk"></p>
+        </div>
+        <div class="recipe">
+          <h3 id="design"></h3>
+          <div id="diagram"></div>
+          <p id="mechanism"></p>
+        </div>
+      </div>
+      <p class="sub"><strong>把 2,108 期连起来看</strong>　按奖制切换、均匀取号，每轮投入 21,080 元。2 万轮模拟中仅 109 轮累计盈利，净额中位数为 −16,140 元。<a href="#periods">查看跨期盈亏 ↓</a></p>
+      <details><summary>这是不是理论上限？</summary>
+        <p>在红蓝球独立、等可能开奖且正常兑付基本奖的假设下，五注中的具体号码可以互换。需要穷举的是每个红球在哪些注里出现，以及哪几注共用蓝球。将 46,757,209 种有序红球分布按对称性化简，保留 529,746 个代表，再逐一匹配 52 种蓝球分组。</p>
+        <p>下表每行固定蓝球使用次数，在全部红球搭配中找最高值。五注整注互不相同，允许整注重复时两种奖制的总上限也不变。每个最优样例都用全部 17,721,088 种开奖结果逐个核验过。</p>
+        <div class="scroll" id="shapeTable"></div>
+        <p>常规期的 3 + 2 搭配中，主蓝球开出时，1,107,568 种红球结果全部盈利。次蓝球开出时，有 132,884 种盈利。其余每个蓝球各有 11,019 种。合计 1,394,718 种。福运奖期的最优方案则有 2,313,488 种。</p>
+      </details>
+    </section>
+    <section id="compare">
+      <div class="line">
+        <h2>历史回测</h2>
+        <label>对比范围 <select id="range">
+          <option value="same">共同样本 · 1,908 期</option>
+          <option value="all">全部历史 · 2,108 期</option>
+          <option value="normal">常规 · 2,046 期</option>
+          <option value="special">福运奖 · 62 期</option>
+          <option value="early">共同样本前 1,508 期</option>
+          <option value="400">末 400 期</option>
+          <option value="100">末 100 期</option>
+          <option value="30">末 30 期</option>
+        </select></label>
+      </div>
+      <p class="sub" id="scope"></p>
+      <div class="line reportBar">
+        <div class="tabs" id="metric" role="group" aria-label="对比方式">
+          <button aria-pressed="true">每期能否盈利</button><button aria-pressed="false">整轮能否盈利</button>
+        </div>
+        <button id="getTable" class="link">导出表格 ↓</button>
+      </div>
+      <p id="leader" class="tip"></p>
+      <div class="scroll" id="ranking"></div>
+      <button id="expand" aria-expanded="false" class="more"></button>
+      <p class="sub" id="tableNote"></p>
+      <details id="wholeCheck" hidden>
+        <summary>整轮排名为什么会变？核对 10 种规则的累计概率</summary>
+        <p id="wholeNote"></p>
+        <div class="scroll" id="wholeTable"></div>
+        <p>本表固定历史各期的奖制与公告基本奖，计算每期均匀取号的奖金分布，再逐期合并。假定各期独立，一等奖空开时按超过整轮投入处理。这里只比较 10 种不依赖历史冷热的规则。前表是实际开奖号码上的有限次模拟，两种方式的数字会略有不同。</p>
+      </details>
+      <details>
+        <summary>为什么保留均匀取号？</summary>
+        <p>在同样的 1,908 期里，按奖制切换后，近 50 期频次加权的模拟盈利期占比为 8.126%，均匀取号为 8.041%，相差约 0.085 个百分点。把这段历史按时间顺序均分，频次加权在 6 段中都没有排第一。表中标出每段最高值。</p>
+        <div class="scroll" id="blockTable"></div>
+        <p>再按连续 50 期为一组，从这段历史中配对重抽 2 万轮。频次加权相对均匀取号的差值，中间 95% 落在 −0.040 至 +0.210 个百分点之间，包含零。改用 25、100 或 200 期一组，结论相同。</p>
+        <p>每期模拟 2 万组号码只能降低抽样噪声，同一期依然只有一个真实开奖结果。历史最优是事后比较出来的，无法证明下一期有优势。只要 5 注的重合关系相同，独立等可能开奖下的盈利概率就相同。</p>
+      </details>
+      <details><summary>22 种规则怎么生成？</summary>
+        <p>默认方案在常规期用三组互斥红球配两蓝，福运奖期用七红轮换配三蓝。固定结构则在所有期次沿用同一套搭配。红球全分散指 5 组共 30 个不同红球，五注分散还要求 5 个蓝球各不相同。随机五注仅去除完全相同的单式。同一注五倍是对照组，按 5 注成本计。</p>
+        <p>加权时每注或每个号码池内均不重复取号。频次按前 50 期出现次数加 1，遗漏按前 50 期连续未出现期数加 1，近期按前 200 期、5 期半衰期加权并保留基础权重 1。幸运尾数把尾数 6 或 8 的权重设为 3，其他为 1。冷热搭配按前 50 期频次分三档，每档抽 2 个红球，同频随机排序，蓝球均匀抽取。</p>
+        <p>共同样本预留最早 200 期用于统计。所有历史取号只读开奖之前的数据。全部历史和常规期只比较覆盖完整样本的 10 种规则。各方法尽量复用同一批随机数，便于直接比较。2 万轮是同一批历史的重复取号，不能当成新增的 2 万段真实历史。</p>
+      </details>
+    </section>
+    <section id="periods">
+      <div class="line"><h2>连续多期，结局会怎样？</h2><span class="tag">常规期 · 理论计算</span></div>
+      <p>每期都用相同的结构，计算到所选期末，总奖金严格超过总投入的概率。随着投入增加，同一笔奖金在不同期限内可能够回本，也可能不够。</p>
+      <div class="slider">
+        <label for="duration"><strong id="durationText"></strong><span id="budget"></span></label>
+        <input type="range" min="1" max="200" value="100" step="1" id="duration">
+        <div class="shortcuts" id="shortcuts"></div>
+      </div>
+      <p class="tip" id="longTip"></p>
+      <div id="horizonTable" class="scroll"></div>
+      <p class="sub">仅比较表中 9 种规则。假设均为常规期，开奖独立，一、二等奖单注超过 2,000 元。按每期合计奖金的精确分布逐期相加，未做跨期全局最优搜索。未计额外派奖、税费和特殊限额赔付。</p>
+    </section>
+    <section id="details">
+      <div class="line">
+        <h2>固定五注 · 逐期回放</h2><button class="link" id="download" disabled>导出逐期明细 ↓</button>
+      </div>
+      <p>按期号固定随机种子，每期只生成一组，与组合页初次显示的规则一致。手动重新生成的号码和个人购票记录不会计入。回放按已收录的开奖更新，上方多轮回测保留原始截止日期。</p>
+      <div id="replayControls" class="line filters">
+        <label>方案 <select id="replayMethod"></select></label>
+        <label>范围 <select id="replayWindow"><option value="0">全部可回放期次</option><option value="30">近 30 期</option><option value="100">近 100 期</option><option value="400">近 400 期</option><option value="1908">近 1,908 期</option></select></label>
+      </div>
+      <p id="liveNote" role="status"></p>
+      <div id="replayBody" hidden>
+        <div id="replaySummary" class="metrics"></div>
+        <div class="line filters" id="entryOptions">
+          <label>筛选 <select id="outcome"><option value="all">全部结果</option><option value="profit">盈利</option><option value="even">回本</option><option value="loss">亏损</option><option value="special">福运奖期</option><option value="blue">命中蓝球</option><option value="red">至少 1 注中 4 红或更多</option></select></label>
+          <input type="search" id="query" aria-label="按期号或日期搜索" placeholder="期号或日期" maxlength="10">
+        </div>
+        <p class="sub">展开任意一期可核对每注的命中数和奖金。筛选只影响列表和明细导出。</p>
+        <div id="drawList"></div>
+        <div class="pagination"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div>
+      </div>
+    </section>
+    <section class="sources" id="sources">
+      <h2>数据和结算口径</h2>
+      <p>静态回测使用<a href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/">中国福彩网历史开奖</a>，第 2013001 至 2026150 期。2,108 期中常规期 2,046 期，福运奖期 62 期。按<a href="https://www.sxfc.gov.cn/c/2026-01-16/37863492.shtml">新规生效公告</a>及<a href="https://www.zhcw.com/c/2026-01-29/557266.shtml">游戏规则第十八条</a>，自第 2026014 期起，上期奖池达到 15 亿元启动特别规定，启动后低于 3 亿元才停止。每期均用上一期已公布的奖池和状态计算，并与当期公告核对。</p>
+      <p>使用各期税前基本奖及适用的福运奖。额外派奖、特殊赔付和税费不计。<a href="https://www.sxfc.gov.cn/c/2026-11-03/37870096.shtml">2026 年末派奖</a>要求单票至少 20 元，本方案每期仅 10 元。浮动奖按公告单注金额估算，未重新分配奖池。若空开而缺少单注金额，按超过 10 元判断该期盈利，整轮金额统计则排除该轮。</p>
+      <p>仅用于核算与比较。任何搭配都无法保证盈利，单注中一等奖的概率均为 1 / 17,721,088。</p>
+    </section>
+  </div>
+</main>
+<footer class="wrap"><a href="./#generate">← 返回组合生成</a><a href="./backtest.html">单注与分散策略回测 ↗</a></footer>
+</body></html>

@@ -1,5 +1,6 @@
+import {plannedFive,variants,specialFor} from './lib/profit.mjs'
 import {initReplay} from './lib/replay.mjs'
-import {initHistory,nextIssue} from './lib/history.mjs'
+import {initHistory,nextIssue} from './lib/history.mjs?v=4'
 let ledger,updateReplay
 import {checkPrize} from './lib/prize.mjs'
 import {pad,format,parseTickets,sequence,stats,generate,referencePick,spreadFive} from './lib/picks.mjs?v=3'
@@ -150,7 +151,7 @@ $('rules').onclick=()=>openDialog('玩法说明',`<h3>双色球 · 单式兑奖<
 <table><thead><tr><th>奖级</th><th>命中红球 + 蓝球</th><th>单注基本奖金</th></tr></thead><tbody>
 ${[['一等奖','6 + 1','按当期公告'],['二等奖','6 + 0','按当期公告'],['三等奖','5 + 1','3,000 元'],['四等奖','5 + 0 或 4 + 1','200 元'],['五等奖','4 + 0 或 3 + 1','10 元'],['六等奖','0–2 + 1','5 元'],['福运奖','3 + 0（特别规定期）','5 元']].map(row=>'<tr>'+row.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')}</tbody></table>
 <p>浮动奖金、特别规定和限额赔付以当期公告为准。兑奖页按单倍单式计算，不包含整票派奖。本站不提供购票或奖金领取服务。</p>
-<h3>我的记录</h3><p>在组合页勾选实际购买的号码，或进入我的记录手动补录，核对期号和倍数后保存。开奖数据更新后会自动核奖。记录仅在本浏览器保存，请定期导出备份。</p><h3>组合生成</h3><p>按最新收录的开奖期向前统计，与兑奖所选期号无关。每注一等奖概率均为 1 / 17,721,088。历史冷热和遗漏无法预测未来开奖。</p><a href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/" target="_blank" rel="noopener">查看中国福彩网 ↗</a>`)
+<h3>我的记录</h3><p>在组合页勾选实际购买的号码，或进入我的记录手动补录，核对期号和倍数后保存。开奖数据更新后会自动核奖。记录仅在本浏览器保存，请定期导出备份。</p><h3>五注盈亏组合</h3><p>每期用上期奖池余额和福运奖状态判断是否切换方案。五注共 10 元，合计得 10 元回本，超过才算盈利。少选几注、额外购入或改变倍数后，页面给出的组合概率不再适用。<a href="./profit.html">查看规则与回测 ↗</a></p><h3>组合生成</h3><p>按最新收录的开奖期向前统计，与兑奖所选期号无关。每注一等奖概率均为 1 / 17,721,088。历史冷热和遗漏无法预测未来开奖。</p><a href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/" target="_blank" rel="noopener">查看中国福彩网 ↗</a>`)
 
 const methods={
  decay:'统计最近 200 期，起始权重为 1，最近一期出现加 1，每往前 5 期，增加的权重减半。历史回测略高于随机，尚不能证明有预测优势。',
@@ -161,6 +162,7 @@ const methods={
  gap:'红蓝球分别按「连续遗漏期数 + 1」加权抽取。范围内未出现的号码按整个统计期数计算。',
  random:'红球不重复随机选 6 个，蓝球随机选 1 个。此模式不使用历史数据，统计范围仅影响号码统计。'
 }
+$('variant').innerHTML=Object.entries(variants).map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('')
 const sample=()=>data.slice(0,+$('period').value)
 function showStats(){
  const arr=sample(),list=stats(arr,blueStats).sort((a,b)=>b[sort]-a[sort]||a.n-b.n)
@@ -171,18 +173,62 @@ function showStats(){
  $('distribution').innerHTML=list.map(x=>`<div class="stat">${ball(x.n,blueStats?'blue':'')}<i><span style="width:${x[sort]*100/max}%"></span></i><span>${x.count}</span><span>${x.gap}</span></div>`).join('')
  $('distribution').scrollTop=0
 }
-function refresh(){
+let generatedIssue,generatedSource
+function planInfo(special){
+ if(special===null)return {
+   name:'下期奖制待核实',info:'上一期的奖池或福运奖信息不完整，已暂停生成这组参考号。',risk:'',odds:''
+ }
+ const name=special?'福运奖期 · 七红轮换，蓝球 3 + 1 + 1':'常规期 · 三组红球，蓝球 3 + 2'
+ const info=special?'从 7 个红球里，每注去掉不同的 1 个。前三注共用一个蓝球，后两注各配一个不同蓝球。命中 3 红且未中蓝也有 5 元。':
+ 'A、B、C 各有 6 个红球，三组互不重叠。前三注共用一个蓝球，后两注沿用 A、B，配另一个蓝球。若开出前三注的蓝球，合计至少得 15 元。'
+ const risk='整组 5 注共 10 元，税前基本奖金超过 10 元才算盈利。'+(special?'仅在福运奖生效时适用。':'盈利时约 74% 的情况只赚 5 元。')
+ const values=special?['13.055%','1.907%','85.038%']:['7.87%','5.92%','86.21%']
+ const odds=['理论盈利概率','回本概率','亏损概率'].map((label,i)=>'<span>'+label+'<b>'+values[i]+'</b></span>').join('')
+ return {name,info,risk,odds}
+}
+function refresh(fixed=false){
+
  const mode=$('strategy').value
- if(mode==='decay'&&!$('period').disabled){$('period').dataset.previous=$('period').value;$('period').value='200'}
- if(mode!=='decay'&&$('period').disabled)$('period').value=$('period').dataset.previous
- $('period').disabled=mode==='decay'
- const spread=mode==='spread'
+ const profit=mode==='profit',variant=$('variant').value
+ const period=mode==='decay'||(profit&&variant==='adaptiveDecay')?200:
+   profit&&['adaptiveFreq','adaptiveGap'].includes(variant)?50:0
+ if(period&&!$('period').disabled)$('period').dataset.previous=$('period').value
+ if(period)$('period').value=String(period)
+ else if($('period').disabled)$('period').value=$('period').dataset.previous
+ $('period').disabled=!!period
+ $('weightRow').hidden=!profit
+ $('restoreGroup').disabled=fixed
+ const spread=mode==='spread'||profit
  if(spread&&!$('size').disabled){$('size').dataset.previous=$('size').value;$('size').value='5'}
  if(!spread&&$('size').disabled)$('size').value=$('size').dataset.previous
  $('size').disabled=spread
- generated=spread?spreadFive():generate(sample(),mode,+$('size').value)
- $('through').textContent='截至第 '+data[0].issue+' 期'
- $('explain').textContent=methods[mode]+(mode==='freq'&&$('period').value==='50'?' 下方为另行抽取的组合，首页参考号保持不变。':'')
+ generatedIssue=nextIssue(data[0])
+ $('through').textContent='参考第 '+generatedIssue+' 期'
+ $('modeOdds').hidden=!profit
+ $('reportLink').href=profit?'./profit.html':'./backtest.html'
+ $('groupTitle').textContent=profit?(fixed?'本期固定五注':'本期另抽五注'):'参考组合'
+ $('run').disabled=false
+ if(profit){
+   const special=specialFor(generatedIssue,data[0])
+   const plan=planInfo(special)
+   generatedSource='五注组合 · '+(special?'福运奖':'常规')+' · '+variants[variant]+(fixed?' · 固定':' · 另抽')
+   generated=special===null?[]:plannedFive(generatedIssue,data,variant,fixed?undefined:Math.random)
+   $('explain').textContent=plan.name+'。'+plan.info+' '+plan.risk
+   const note={
+     adaptive:'均匀取号，统计范围只影响号码统计。',
+     adaptiveFreq:'按前 50 期出现次数加 1 取号。共同样本 1,908 期中，模拟盈利期占比为 8.13%。',
+     adaptiveDecay:'取前 200 期，近期开奖权重更高，每隔 5 期减半，基础权重为 1。',
+     adaptiveGap:'按前 50 期内连续遗漏的期数加 1 取号。',
+     adaptiveLucky:'尾数 6 或 8 的号码赋予三倍抽中权重，仅供娱乐。'
+   }[variant]
+   $('modeOdds').innerHTML=plan.odds?'<div class="odds">'+plan.odds+'</div><small>'+note+' 换号码或调整取号权重不改变同一结构的理论概率。</small>':''
+   $('run').disabled=special===null
+ }else{
+   generated=spread?spreadFive():generate(sample(),mode,+$('size').value)
+   generatedSource=$('strategy').selectedOptions[0].textContent+(['random','spread','lucky'].includes(mode)?'':' · '+$('period').selectedOptions[0].textContent)
+   $('explain').textContent=methods[mode]+(mode==='freq'&&$('period').value==='50'?' 下方为另行抽取的组合，首页单注参考号保持不变。':'')
+ }
+ $('all').disabled=$('copyall').disabled=!generated.length
  $('picks').innerHTML=generated.map((t,i)=>`<div class="resultrow"><label class="picklabel"><input type="checkbox" aria-label="选择第 ${i+1} 注" value="${i}"><span class="balls">${balls(t)}</span></label><button class="muted" data-copy="${i}" aria-label="复制第 ${i+1} 注">${icon('copy',16)}<span>复制</span></button></div>`).join('')
  syncPicked()
  showStats()
@@ -190,7 +236,7 @@ function refresh(){
 const picked=()=>Array.from($('picks').querySelectorAll('input:checked'),el=>generated[+el.value])
 function syncPicked(){
  const count=picked().length
- $('all').checked=count===generated.length
+ $('all').checked=!!count&&count===generated.length
  $('all').indeterminate=count>0&&count<generated.length
  $('savePicks').disabled=!count
  $('savePicks').textContent=count?'记录已买（'+count+' 注）':'记录所选'
@@ -203,8 +249,7 @@ $('picks').onchange=syncPicked
 $('savePicks').onclick=()=>{
  const list=picked()
  if(!list.length)return
- const name=$('strategy').selectedOptions[0].textContent
- ledger.save(list,name+(['random','spread','lucky'].includes($('strategy').value)?'':' · '+$('period').selectedOptions[0].textContent))
+ ledger.save(list,generatedSource,generatedIssue)
 }
 async function copy(items){
  const text=items.map(format).join('\n')
@@ -223,10 +268,36 @@ $('colors').onclick=e=>{
 }
 $('freq').onclick=()=>{sort='count';showStats()}
 $('gap').onclick=()=>{sort='gap';showStats()}
-$('run').onclick=refresh
-for(const key of ['period','strategy','size'])$(key).onchange=refresh
+$('run').onclick=()=>refresh(false)
+$('strategy').onchange=$('variant').onchange=$('restoreGroup').onclick=()=>refresh(true)
+$('size').onchange=()=>refresh()
+$('period').onchange=()=>$('strategy').value==='profit'?showStats():refresh()
+function switchPlan(single){
+ toggle('planSwitch',single)
+ $('onePanel').hidden=!single
+ $('fivePanel').hidden=single
+ if(!single){
+   $('replay').open=false
+   if(location.hash==='#replay')history.replaceState(null,'','#check')
+ }
+}
+$('planSwitch').onclick=e=>{
+ if(e.target.tagName==='BUTTON')switchPlan(e.target===$('planSwitch').lastElementChild)
+}
 function showReference(){
  const issue=nextIssue(data[0]),recent=data.slice(0,50)
+ const special=specialFor(issue,data[0])
+ const plan=planInfo(special)
+ const five=special===null?[]:plannedFive(issue,data)
+ $('planName').textContent=plan.name
+ $('planInfo').textContent=plan.info
+ $('fiveRisk').textContent=plan.risk
+ $('fiveOdds').className='odds'
+ $('fiveOdds').innerHTML=plan.odds
+ $('fiveRows').innerHTML=five.map((t,i)=>'<div class="balls"><b>'+(special?String(i+1):'ABCAB'[i])+'</b>'+balls(t)+'</div>').join('')
+ $('copyFive').disabled=$('saveFive').disabled=!five.length
+ $('copyFive').onclick=()=>copy(five)
+ $('saveFive').onclick=()=>ledger.save(five,'五注组合 · '+(special?'福运奖':'常规')+' · 固定',issue)
  const ref=referencePick(recent,issue)
  $('future').textContent='第 '+issue+' 期'
  $('reference').innerHTML=balls(ref)
@@ -245,13 +316,13 @@ function route(){
    else a.removeAttribute('aria-current')
  }
  $('toast').hidden=true
- $('suggestion').hidden=key==='#history'
- $('suggestion').querySelector('a[href="#generate"]').hidden=key==='#generate'
+ $('suggestion').hidden=key!=='#check'
  if(key==='#history'){showDraw(data[0]);ledger.render()}
- else if(key==='#generate'){showDraw(data[0]);if(!generated.length)refresh()}
+ else if(key==='#generate'){showDraw(data[0]);if(!generated.length)refresh(true)}
  else showDraw(checkDraw||data[0])
  if(location.hash!=='#replay')$('replay').open=false
  if(location.hash==='#replay'){
+   switchPlan(true)
    $('replay').open=true
    $('suggestion').scrollIntoView({block:'start'})
  }else window.scrollTo(0,0)
@@ -273,7 +344,10 @@ async function pollDraws(){
    showDraw($('check').hidden?data[0]:checkDraw||data[0])
    if(!$('history').hidden)ledger.render()
    // Preserve any existing list of unsaved tickets until the user regenerates.
-   if(generated.length)$('through').textContent='有新开奖，重新生成可更新统计'
+   if(generated.length){
+     if($('strategy').value==='profit'&&!picked().length)refresh(true)
+     else $('through').textContent='仍为第 '+generatedIssue+' 期，重新生成可更新'
+   }
    notice('第 '+next[0].issue+' 期开奖数据已更新')
  }catch{ /* Keep the last successful snapshot on network errors. */ }
  finally{updating=false}

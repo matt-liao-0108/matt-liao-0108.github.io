@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f5f7fc">
 <title>双色球助手 · 号码兑奖与组合生成</title>
-<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css?v=3">
-<script type="module" src="app.mjs?v=3"></script>
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css?v=4">
+<script type="module" src="app.mjs?v=4"></script>
 <link rel="stylesheet" href="history.css">
 </head>
 <body>
@@ -22,8 +22,27 @@
 <div class="drawbottom"><div class="balls" id="winning"></div><div class="pool">奖池余额<div id="pool"></div></div></div>
 </section>
 <section id="suggestion" class="box">
+<div class="panelhead futureHead">
+<h2>下期参考 <span id="future"></span></h2>
+<div class="toggle" id="planSwitch" aria-label="参考方案"><button aria-pressed="true" aria-controls="fivePanel">五注组合</button><button aria-pressed="false" aria-controls="onePanel">单注参考</button></div>
+</div>
+<div id="fivePanel">
+  <div id="fiveRows"></div>
+  <div class="planNotes">
+    <h3 id="planName"></h3>
+    <p id="planInfo"></p>
+    <div id="fiveOdds"></div>
+    <p id="fiveRisk"></p>
+    <div class="planTools">
+      <a class="secondary" href="./profit.html">五注回测与逐期明细 ↗</a>
+      <button id="copyFive" class="secondary"><i data-i="copy"></i>复制五注</button>
+      <button class="primary" id="saveFive">记录已买</button>
+    </div>
+  </div>
+</div>
+<div id="onePanel" hidden>
 <div class="proposal">
-<div><h2>下期参考 <span id="future"></span></h2><p>近 50 期频次加权 · 每期固定一注</p></div>
+<div><h3>近 50 期频次加权</h3><p>每期固定一注</p></div>
 <div class="balls" id="reference"></div>
 <div class="tools"><button class="secondary" id="copyRef"><i data-i="copy"></i>复制</button><button class="primary" id="saveRef">记录已买</button></div>
 </div>
@@ -41,7 +60,7 @@
 <div id="replayItems"></div>
 <div class="hr-pages"><button id="newer">上一页</button><span id="replayPage"></span><button id="older">下一页</button></div>
 </div></details>
-<a class="secondary" href="./backtest.html">多轮回测报告 ↗</a><a class="secondary" href="#generate">试试其他规则 →</a></div></section>
+<a class="secondary" href="./backtest.html">多轮回测报告 ↗</a><a class="secondary" href="#generate">试试其他规则 →</a></div></div></section>
 <div id="check" class="layout">
 <section class="box inputbox">
 <div class="panelhead"><h2>我的号码</h2><div class="toggle" id="entry"><button aria-pressed="true">点选号码</button><button aria-pressed="false">批量输入</button></div></div>
@@ -66,13 +85,14 @@
 <div id="generate" hidden class="layout">
 <section class="box generator">
 <div class="panelhead"><h2>生成组合</h2><span class="muted" id="through"></span></div>
-<div class="params"><label>统计范围<select id="period"></select></label><label>生成方式<select id="strategy"><option value="mix">冷热搭配</option><option value="freq" selected>频次加权</option><option value="gap">遗漏加权</option><option value="random">均匀随机</option><option value="decay">近期加权</option><option value="lucky">幸运尾数（娱乐）</option><option value="spread">五注分散</option></select></label><label>组合数量<select id="size"><option>1</option><option>3</option><option selected>5</option><option>10</option></select></label></div>
-<p id="explain"></p>
+<div class="params"><label>统计范围<select id="period"></select></label><label>生成方式<select id="strategy"><option value="profit" selected>五注组合</option><option value="mix">冷热搭配</option><option value="freq">频次加权</option><option value="gap">遗漏加权</option><option value="random">均匀随机</option><option value="decay">近期加权</option><option value="lucky">幸运尾数（娱乐）</option><option value="spread">五注分散</option></select></label><label>组合数量<select id="size"><option>1</option><option>3</option><option selected>5</option><option>10</option></select></label></div>
+<div id="weightRow" hidden><label>五注取号方式<select id="variant"></select></label><button class="secondary" id="restoreGroup">恢复固定五注</button></div>
+<p id="explain"></p><div hidden id="modeOdds"></div>
 <button class="primary" id="run"><i data-i="shuffle"></i>重新生成</button>
-<div class="panelhead resulthead"><h3>参考组合</h3><a href="./backtest.html" class="secondary">查看回测<i data-i="out"></i></a></div>
+<div class="panelhead resulthead"><h3 id="groupTitle">参考组合</h3><a id="reportLink" href="./backtest.html" class="secondary">查看回测<i data-i="out"></i></a></div>
 <div class="pickbar"><label><input id="all" type="checkbox">全选</label><div class="tools"><button class="secondary" id="copyall"><i data-i="copy"></i>全部复制</button><button id="savePicks" disabled>记录已买</button></div></div>
 <div id="picks" aria-live="polite"></div>
-<p class="fine">每期独立开奖，任意一注中一等奖的概率均为 1 / 17,721,088。历史数据只影响组合的生成方式，不能提高中奖概率。</p>
+<p class="fine">每期独立开奖，任意一注中一等奖的概率均为 1 / 17,721,088。历史冷热无法预测下期号码。五注的搭配会改变整期盈亏分布，无法提高单注的平均回报。</p>
 </section>
 <aside class="box stats">
 <div class="panelhead"><h2>号码统计</h2><div class="toggle" id="colors"><button aria-pressed="true">红球</button><button aria-pressed="false">蓝球</button></div></div>

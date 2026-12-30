@@ -57,6 +57,43 @@ export function mergeRecords(saved, incoming) {
   return {records:[...fresh,...saved], added:fresh.length, skipped:incoming.length-fresh.length}
 }
 
+// 整期先结算，再筛选、分页。即使只展示中奖的注，也计入同一期的全部投入。
+function settleIssues(items) {
+  const issues=new Map()
+  for(const {row,status,cost,prize} of items) {
+    if(!issues.has(row.issue)) issues.set(row.issue,{n:0,cost:0,prize:0,net:null,status})
+    const g=issues.get(row.issue)
+    g.n++
+    g.cost+=cost
+    g.prize=prize===null||g.prize===null ? null : g.prize+prize
+  }
+  const empty=()=>({settled:0,profit:0,even:0,loss:0,waiting:0,missing:0,unknown:0,net:0,rate:null})
+  const overall=empty(),fiveSingles=empty()
+  for(const g of issues.values()) {
+    if(g.status==='done') {
+      if(g.prize===null) g.status='unknown'
+      else {
+        g.net=g.prize-g.cost
+        g.status=g.net>0?'profit':g.net<0?'loss':'even'
+      }
+    }
+    // 倍数至少为 1，因此 5 注合计 10 元才是每注均为单倍。
+    const groups=g.n===5&&g.cost===10?[overall,fiveSingles]:[overall]
+    for(const group of groups) {
+      group[g.status]++
+      if(g.net!==null) {
+        group.settled++
+        group.net+=g.net
+      }
+    }
+  }
+  for(const group of [overall,fiveSingles]) {
+    if(group.settled) group.rate=group.profit/group.settled
+    else group.net=null
+  }
+  return {issues,overall,fiveSingles}
+}
+
 export function summarize(records, draws) {
   const byIssue = new Map(draws.map(d=>[d.issue,d]))
   const items = records.map(row=>{
@@ -72,10 +109,32 @@ export function summarize(records, draws) {
   const prize = done.some(x=>x.prize===null) ? null : sum(done,'prize')
   const wins = done.filter(x=>x.result.level>0).length
   const unknown = done.some(x=>x.prize===null && !x.result.level)
-  return {items, done:done.length, waiting:waiting.length, missing:items.length-done.length-waiting.length,
+  return {items, ...settleIssues(items), done:done.length, waiting:waiting.length, missing:items.length-done.length-waiting.length,
     total:sum(items,'cost'), cost:sum(done,'cost'), waitingCost:sum(waiting,'cost'), prize,
     net:prize===null ? null : prize-sum(done,'cost'), wins,
     rate:!done.length || unknown ? null : wins/done.length}
+}
+
+const signedMoney=n=>n===null?'—':(n>0?'+':n<0?'−':'')+money(Math.abs(n))
+const issueStates={profit:'盈利',even:'回本',loss:'亏损',waiting:'待开奖',missing:'未收录',unknown:'金额待核实'}
+
+function issueSummary(name,g) {
+  const rate=g.rate===null?'—':(100*g.rate).toFixed(2)+'%'
+  const pending=['waiting','missing','unknown'].filter(k=>g[k]).map(k=>issueStates[k]+' '+g[k]+' 期')
+  return `<div class="hr-counts hr-sources">
+    <span><b>${name}</b> · 盈利率 <b>${rate}</b></span>
+    <span>已结算 ${g.settled} 期</span>
+    <span>盈利 ${g.profit} 期 · 回本 ${g.even} 期 · 亏损 ${g.loss} 期</span>
+    <span>结算净额 <b>${signedMoney(g.net)}</b></span>
+    ${pending.length?'<span>'+pending.join(' · ')+'</span>':''}
+  </div>`
+}
+
+function issueHeader({row,draw,status},g) {
+  const label=draw ? draw.date+' 开奖　'+format(draw) : status==='waiting'?'开奖数据更新后自动核对':'尚无对应公告，请核对期号'
+  const result=g.net===null?issueStates[g.status]:'奖金 '+money(g.prize)+' · '+issueStates[g.status]+'（净额 '+signedMoney(g.net)+'）'
+  return `<div class="hr-issue"><b>第 ${row.issue} 期</b>
+    <span>整期 ${g.n} 注 · 投入 ${money(g.cost)} · ${result}</span><span>${escape(label)}</span></div>`
 }
 
 function read() {
@@ -164,9 +223,8 @@ export function initHistory({root, draws, openDialog, notice, icon}) {
     }
     const breakdown=[...sources].map(([k,g])=>'<tr><td>'+escape(k)+'</td><td>'+g.wins+' / '+g.n+'</td><td>'+(g.unknown?'待核实':(g.wins/g.n*100).toFixed(2)+'%')+'</td><td>'+money(g.cost)+'</td><td>'+money(g.prize)+'</td><td>'+money(g.prize===null?null:g.prize-g.cost)+'</td></tr>').join('')
     const results = visible.map((item,i)=>{
-      const {row,draw}=item
-      const label=draw ? draw.date+' 开奖　'+format(draw) : item.status==='waiting'?'开奖数据更新后自动核对':'尚无对应公告，请核对期号'
-      return (visible[i-1]?.row.issue===row.issue?'':`<div class="hr-issue"><b>第 ${row.issue} 期</b><span>${escape(label)}</span></div>`)+details(item,i)
+      const issue=item.row.issue
+      return (visible[i-1]?.row.issue===issue?'':issueHeader(item,s.issues.get(issue)))+details(item,i)
     }).join('')
     root.innerHTML=`<section class="box hr-overview">${heading}
       <div class="hr-metrics">
@@ -180,6 +238,8 @@ export function initHistory({root, draws, openDialog, notice, icon}) {
         <span>待开奖 <b>${s.waiting}</b> 注，投入 ${money(s.waitingCost)}</span>
         ${s.missing?'<span>另有 '+s.missing+' 注未收录，仅计入累计投入</span>':''}</div>
       <p>每注 2 元，倍数仅影响金额。中奖注率按已开奖注数计算，净额为税前基本奖金减已开奖投入，未计额外派奖。</p>
+      ${s.items.length?issueSummary('全部期次',s.overall)+issueSummary('每期 5 注单倍（10 元）',s.fiveSingles)+
+        '<p>按整期已记录的号码合计，奖金超过投入才算盈利。盈利率为盈利期数除以已结算期数，筛选或翻页不影响统计。</p>':''}
       ${s.done?'<details class="hr-sources"><summary>按选号来源看已开奖表现</summary><div><table><thead><tr><th>来源</th><th>中奖 / 已开奖</th><th>中奖注率</th><th>投入</th><th>基本奖金</th><th>净额</th></tr></thead><tbody>'+breakdown+'</tbody></table></div></details>':''}
     </section>
     <section class="box hr-ledger">
