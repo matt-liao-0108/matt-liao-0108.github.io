@@ -1,5 +1,5 @@
 import { format, pad, parseTickets } from './picks.mjs'
-import { checkPrize } from './prize.mjs'
+import { checkPrize } from './prize.mjs?v=5'
 
 const KEY = 'ssq.purchases.v1'
 const MAX_RECORDS = 10000

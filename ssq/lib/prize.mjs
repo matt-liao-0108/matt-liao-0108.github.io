@@ -26,6 +26,10 @@ export function checkPrize(ticket, draw) {
   const blueHit = ticket.blue === draw.blue
   let level = (blueHit ? withBlue : withoutBlue)[redHits]
 
+  if (draw.provisional) {
+    return {redHits, blueHit, level: 0, label: '奖金待确认', amount: null,
+      note: '上海福彩已公布号码。待中国福彩完整公告同步后再核算奖金。'}
+  }
   // 特别规定的启停取决于此前奖池变化，由当期公告确定，不能仅看当期余额。
   const beforeRule = /^20\d{5}$/.test(draw.issue) && Number(draw.issue) < 2026014
   if (!blueHit && redHits === 3 && !beforeRule) {

@@ -1,8 +1,9 @@
+import {pollInterval,readArchive,checkSources,localStamp,sourceURL} from './lib/live.mjs'
 import {plannedFive,variants,specialFor} from './lib/profit.mjs'
-import {initReplay} from './lib/replay.mjs'
-import {initHistory,nextIssue} from './lib/history.mjs?v=4'
+import {initReplay} from './lib/replay.mjs?v=5'
+import {initHistory,nextIssue} from './lib/history.mjs?v=5'
 let ledger,updateReplay
-import {checkPrize} from './lib/prize.mjs'
+import {checkPrize} from './lib/prize.mjs?v=5'
 import {pad,format,parseTickets,sequence,stats,generate,referencePick,spreadFive} from './lib/picks.mjs?v=3'
 
 const $=id=>document.getElementById(id)
@@ -53,8 +54,9 @@ function showDraw(d) {
   $('which').textContent=d===data[0]?'最新开奖':'历史开奖'
   $('date').textContent=d.date+'　周'+'日一二三四五六'[new Date(d.date+'T12:00:00').getDay()]
   $('winning').innerHTML=balls(d,'big')
-  $('pool').innerHTML='<b>'+(d.pool/1e8).toFixed(2)+'</b>亿元'
+  $('pool').innerHTML=d.provisional?'待公告':'<b>'+(d.pool/1e8).toFixed(2)+'</b>亿元'
   $('detail').href=d.link
+  $('detail').textContent=d.provisional?'上海福彩号码':'本期开奖公告'
   $('recent').innerHTML=data.slice(0,8).filter(x=>x!==d).slice(0,7).map(record).join('')
   $('error').textContent=''
 }
@@ -135,12 +137,13 @@ $('verify').onclick=()=>{
    const wins=results.filter(r=>r.level).length
    const bonus=[2,6].filter(l=>draw['bonus'+l]&&results.some(r=>r.level===l))
    $('error').textContent=''
-   openDialog('第 '+draw.issue+' 期兑奖结果',`<div class="summary">${list.length===1?results[0].label:'共 '+list.length+' 注，已确认中奖 '+wins+' 注'}
-      <strong>${pending?'部分金额待核实':'税前基本奖金 '+money(total)}</strong></div>
+   openDialog('第 '+draw.issue+' 期兑奖结果',`<div class="summary">${draw.provisional?'号码已公布，奖金待确认':list.length===1?results[0].label:'共 '+list.length+' 注，已确认中奖 '+wins+' 注'}
+      <strong>${pending?'暂不计算合计金额':'税前基本奖金 '+money(total)}</strong></div>
       <p>${draw.date} · 开奖号码　${format(draw)}</p>`+
      results.map((r,i)=>`<div class="ticket"><div><b>${list.length>1?'第 '+(i+1)+' 注 · ':''}${r.label}</b> ${r.amount===null?'待核实':money(r.amount)}</div>
      <div class="balls">${balls(list[i],'',draw)}</div>
      <small>命中 ${r.redHits} 个红球 · ${r.blueHit?'命中蓝球':'未中蓝球'} ${r.note}</small></div>`).join('')+
+     (draw.promotionsPending?'<p>本期额外派奖信息待核实，请查看官方公告。</p>':'')+
      (bonus.length?'<p>本期另有'+bonus.map(l=>(l===6?'六等奖翻番奖':'二等奖特别奖')+'（每注 '+money(draw['bonus'+l])+'）').join('、')+'。是否符合整票派奖条件，请核对本期公告。</p>':'')+
      '<p>仅核对单式基本奖与适用期的福运奖，未计倍数和额外派奖。请以 <a target="_blank" rel="noopener" href="'+draw.link+'">官方开奖公告 ↗</a> 为准。</p><button class="primary" id="remember">补记已买号码</button>')
    const issue=draw.issue
@@ -327,46 +330,70 @@ function route(){
    $('suggestion').scrollIntoView({block:'start'})
  }else window.scrollTo(0,0)
 }
-let updating=false,lastPoll=Date.now()
-async function pollDraws(){
- if(updating||document.hidden||$('modal').open||Date.now()-lastPoll<60000)return
- lastPoll=Date.now()
+let updating=false,lastPoll=0
+$('sourceInfo').onclick=()=>openDialog('开奖数据从哪里来？',`
+<h3>开奖号码</h3><p>打开网页时、页面回到前台时和前台每隔 5 分钟，向 <a target="_blank" rel="noopener" href="${sourceURL}">上海福彩 ↗</a> 查询最近 50 期并与本站核对。点击「检查更新」可立即重查。时间按北京时间显示，表示这台设备的查询时间。</p>
+<h3>奖金和奖池</h3><p>GitHub Actions 每周二、四、日 21:37、21:57、22:27、23:17 和次日 08:17 计划拉取 <a target="_blank" rel="noopener" href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/">中国福利彩票发行管理中心公告 ↗</a>。主接口不可用时，通过 <a target="_blank" rel="noopener" href="https://www.sxfc.gov.cn/cz/ssq/">陕西福彩 ↗</a> 核对基本奖。发现新一期并校验通过后更新本站。官方发布时间、任务排队和网站部署都可能带来延迟。</p>
+<p>如果号码先到，先显示命中球数，待完整公告同步后再核算奖金。手动检查会重读上海福彩和本站公告，不能催促官方开奖或触发后台发布。你的购票记录只保留在当前浏览器。</p>
+<a target="_blank" rel="noopener" href="https://github.com/matt-liao-0108/matt-liao-0108.github.io/actions/workflows/ssq.yml">查看后台运行记录 ↗</a>`)
+let deferredCheck=false
+$('modal').addEventListener('close',()=>{if(deferredCheck){deferredCheck=false;pollDraws(true)}})
+$('checkLive').onclick=()=>pollDraws(true)
+async function pollDraws(force=false,initial=false){
+ if(updating||document.hidden||!force&&Date.now()-lastPoll<60000)return
+ if($('modal').open){deferredCheck=true;return}
  updating=true
+ lastPoll=Date.now()
+ $('checkLive').disabled=true
+ $('checkLive').textContent='正在核对…'
  try{
-   const res=await fetch('./draws.json?t='+Math.floor(Date.now()/300000),{cache:'no-store'})
-   if(!res.ok)return
-   const next=await res.json()
-   if(!Array.isArray(next)||next[0]?.issue<=data[0].issue||!next[0]?.reds||$('modal').open)return
+   const result=await checkSources(data,initial)
+   if($('modal').open){deferredCheck=true;return}
+   $('liveinfo').classList.toggle('warn',result.warning)
+   $('liveMessage').textContent=result.summary
+   $('liveTime').textContent='本次检查 '+localStamp(result.at)+' 北京时间'
+   const next=result.rows
    const previous=data[0]
+   const changed=previous.issue!==next[0].issue||next.some((d,i)=>!!d.provisional!==!!data[i]?.provisional||d.source!==data[i]?.source)
+   if(!changed)return
+   const keep=checkDraw?.issue
+   const followLatest=(!keep||keep===previous.issue)&&!ticket.reds.length&&!ticket.blue&&!$('text').value.trim()
    data.splice(0,data.length,...next)
+   checkDraw=followLatest?data[0]:data.find(d=>d.issue===keep)||data[0]
    showReference();updateReplay()
-   if(checkDraw===previous&&!ticket.reds.length&&!ticket.blue&&!$('text').value.trim()) checkDraw=data[0]
-   showDraw($('check').hidden?data[0]:checkDraw||data[0])
+   showDraw($('check').hidden?data[0]:checkDraw)
    if(!$('history').hidden)ledger.render()
-   // Preserve any existing list of unsaved tickets until the user regenerates.
-   if(generated.length){
-     if($('strategy').value==='profit'&&!picked().length)refresh(true)
-     else $('through').textContent='仍为第 '+generatedIssue+' 期，重新生成可更新'
+   // Never silently change selected numbers or associate them with a different issue.
+   if((generated.length&&!picked().length&&$('strategy').value==='profit')||(!generated.length&&!$('generate').hidden))refresh(true)
+   else if(generated.length){
+     showStats()
+     if(generatedIssue!==nextIssue(data[0]))$('through').textContent='仍为第 '+generatedIssue+' 期，重新生成可更新'
    }
-   notice('第 '+next[0].issue+' 期开奖数据已更新')
- }catch{ /* Keep the last successful snapshot on network errors. */ }
- finally{updating=false}
+   notice('第 '+next[0].issue+' 期'+(next[0].provisional?'号码已公布，奖金待确认':'开奖公告已更新'))
+ }catch{
+   $('liveinfo').classList.add('warn')
+   $('liveMessage').textContent='暂时无法核对，保留已收录的第 '+data[0].issue+' 期'
+   $('liveTime').textContent='本次检查 '+localStamp(Date.now())+' 北京时间'
+ }finally{
+   updating=false
+   $('checkLive').disabled=false
+   $('checkLive').textContent='检查更新'
+ }
 }
 async function load(){
  try{
-   const res=await fetch('./draws.json',{cache:'no-cache'})
-   if(!res.ok)throw Error()
-   data=await res.json()
-   if(!data.length)throw Error()
+   data=await readArchive()
    $('period').innerHTML=[30,50,100,200,500].map(n=>`<option value="${n}" ${n===50?'selected':''}>近 ${n} 期</option>`).join('')
    ledger=initHistory({root:$('history'),draws:data,openDialog,notice,icon})
-   setInterval(pollDraws,300000)
-   document.addEventListener('visibilitychange',pollDraws)
+   setInterval(()=>pollDraws(),pollInterval)
+   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollDraws(true)})
+   window.addEventListener('online',()=>pollDraws(true))
    window.addEventListener('storage',()=>{if(!$('history').hidden)ledger.render()})
    updateReplay=initReplay($('replay'),data)
    showReference();showDraw(data[0]);displayTicket()
    $('loading').hidden=true;$('site').hidden=false
    window.addEventListener('hashchange',route);route()
+   pollDraws(true,true)
  }catch{
    $('loading').hidden=false;$('site').hidden=true
    $('loading').innerHTML='开奖数据读取失败，请检查网络后重试。 <button class="secondary" id="retry">重新加载</button>'

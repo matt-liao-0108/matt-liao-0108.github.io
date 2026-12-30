@@ -49,7 +49,8 @@ export function initReplay(root,draws){
    $('matchFilters').scrollIntoView({block:'start'})
  }
  async function update(){
-   if(!root.open||loaded===draws[0].issue)return
+   const settled=draws.filter(d=>!d.provisional)
+   if(!root.open||loaded===settled[0].issue)return
    $('periodInfo').textContent='正在回放历史开奖…'
    $('replayResult').hidden=true
    try{
@@ -58,11 +59,11 @@ export function initReplay(root,draws){
        if(!res.ok)throw Error()
        old=await res.json()
      }
-     const all=draws.concat(old.filter(d=>d.issue<draws.at(-1).issue))
+     const all=settled.concat(old.filter(d=>d.issue<draws.at(-1).issue))
      if(all.length<2108||!all.every((d,i)=>!i||d.issue<all[i-1].issue))throw Error()
      data=replay(all)
      page=0;render()
-     loaded=draws[0].issue
+     loaded=settled[0].issue
      $('replayResult').hidden=false
    }catch{$('periodInfo').textContent='回放数据读取失败，请收起后重新展开。'}
  }
