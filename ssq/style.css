@@ -216,3 +216,83 @@ td:last-child,th:last-child{text-align:right}
  .banner{background-size:auto 54%,cover;background-position:right -14px top,center}
  .drawtop{gap:6px}
 }
+.pickbar,.pickbar label,.picklabel{display:flex;align-items:center}
+.pickbar{justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.picklabel,.pickbar label{cursor:pointer;gap:12px}
+.picklabel{flex:1;gap:clamp(20px,5vw,92px)}
+.pickbar label{color:var(--muted)}
+.picklabel .balls{gap:clamp(6px,.7vw,10px)}
+.pickbar input,.picklabel input{width:17px;height:17px;margin:0;accent-color:var(--accent);cursor:pointer}
+.resulthead a{display:inline-flex;align-items:center;gap:2px;font-weight:500}
+#savePicks{padding:8px 14px;background:var(--accent);color:white;font-size:14px;border-radius:9px}
+#savePicks:disabled{background:#f0f3fa;color:#8291ae;cursor:default}
+.resultrow:has(:checked){background:#f6f9ff}
+#toast{max-width:88vw}
+@media(max-width:1150px){.picklabel{gap:20px}}
+@media(max-width:760px){
+ nav a{font-size:14px;gap:4px}
+ nav{justify-content:space-around}
+ .picklabel,.pickbar label{gap:10px}
+ .picklabel .balls{gap:4px}
+ .resultrow .ball{--size:clamp(20px,7vw,33px)}
+ #savePicks{padding:8px 10px;font-size:13px}
+ .pickbar .tools{gap:10px}
+ .pickbar{font-size:13px}
+ .resultrow button{min-width:26px;min-height:28px}
+}
+@media(max-width:370px){.picklabel .balls{gap:2px}.picklabel{gap:5px}nav a svg{display:none}.pickbar svg{display:none}}
+#suggestion{margin-top:20px;padding-block:19px}
+.proposal{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.proposal p,#suggestion details p,#refWeights small{color:var(--muted);font-size:13px}
+#future{font-size:14px;color:var(--accent);padding-left:7px;white-space:nowrap}
+.proposal p{margin-top:2px}
+.proposal .primary{height:39px;width:auto;padding:0 16px;letter-spacing:0;font-size:14px}
+#suggestion details{margin-top:11px;font-size:13px}
+#suggestion summary{cursor:pointer;color:var(--accent);width:fit-content}
+#suggestion details p{margin:9px 0}
+#refWeights{display:flex;gap:14px}
+#refWeights small{display:block;text-align:center;margin-top:4px}
+#suggestion .ball{--size:39px;font-size:17px}
+@media(max-width:980px){
+ .proposal .balls{order:3;width:100%}
+}
+@media(max-width:570px){
+ #suggestion{margin-top:14px;padding-block:14px}
+ .proposal{gap:12px 6px}
+ .proposal p{font-size:12px}
+ .proposal .tools{gap:9px;font-size:13px}
+ .proposal .primary{padding:0 9px;height:34px;font-size:13px}
+ #copyRef svg{display:none}
+ .proposal .balls,#refWeights{justify-content:space-between;gap:0}
+ #suggestion .ball{--size:clamp(25px,9.4vw,39px);font-size:14px}
+ #refWeights small{font-size:11px}
+}
+.refdetail{display:flex;gap:6px 22px;align-items:baseline;flex-wrap:wrap;margin-top:10px}
+.refdetail>a{font-size:13px}
+#suggestion .refdetail details{margin:0}
+.refdetail details[open]{width:100%;order:1}
+.controls,.controls label,.compare,#hits,#redDetail{display:flex;align-items:center;gap:10px}
+.controls{margin:12px 0;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.controls select,.controls input{width:auto;color:var(--text);padding:7px 9px;max-width:140px}
+#matchFilters{scroll-margin-top:12px}
+#hits,#redDetail{justify-content:space-around;background:#f4f7ff;padding:13px;border-radius:10px;text-align:center;color:var(--muted);flex-wrap:wrap}
+#hits strong,#redDetail b,.compare small{display:block;color:var(--text)}
+#hits strong{font-size:19px}
+#redDetail{background:white;padding:14px 0 5px}
+.compare{justify-content:space-between;border-top:1px solid var(--line);padding:11px 8px;font-size:14px}
+.compare small{color:var(--muted);font-size:13px}
+.compare .win,.pair .rh{color:var(--red);font-weight:700}
+.pair{color:#64728a}
+.pair span{display:inline-block;width:29px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+.pair .rh{border-radius:5px;background:#fff1f2}
+.pair .rb{color:#5074be}
+.pair .rb.rh{background:#e5efff;color:#154dcc}
+@media(max-width:680px){
+ .compare{flex-wrap:wrap;padding:10px 0;gap:6px}
+ .compare>div:last-child{text-align:right}
+ .pair{order:3;width:100%;font-size:12px}
+ .pair span{width:clamp(20px,8vw,29px);font-size:14px}
+ #hits,#redDetail{display:grid;grid-template-columns:repeat(4,1fr);font-size:12px;gap:7px;padding:10px 3px}
+ #hits strong{font-size:15px}
+ .refdetail{gap:7px 14px}
+}

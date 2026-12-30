@@ -1,8 +1,12 @@
+import {initReplay} from './lib/replay.mjs'
+import {initHistory,nextIssue} from './lib/history.mjs'
+let ledger,updateReplay
 import {checkPrize} from './lib/prize.mjs'
-import {pad,format,parseTickets,sequence,stats,generate} from './lib/picks.mjs'
+import {pad,format,parseTickets,sequence,stats,generate,referencePick,spreadFive} from './lib/picks.mjs?v=3'
 
 const $=id=>document.getElementById(id)
 const shapes={
+  ledger:'M5 3h14q1 0 1 1v16q0 1-1 1H5q-1 0-1-1V4q0-1 1-1ZM8 8h8M8 12h8M8 16h4',
   book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   ticket:'M4 4h16q2 0 2 2v4a2 2 0 0 0 0 4v4q0 2-2 2H4q-2 0-2-2v-4a2 2 0 0 0 0-4V6q0-2 2-2ZM8 8v1m0 3v1m0 3v.2M12 12l2 2 4-4',
   shuffle:'M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3',
@@ -42,7 +46,7 @@ function record(d) {
 }
 function showDraw(d) {
   draw=d
-  if (location.hash!=='#generate') checkDraw=d
+  if (!['#generate','#history'].includes(location.hash)) checkDraw=d
   $('issue').innerHTML='第 '+d.issue+' 期 '+icon('down',15)
   $('issue').setAttribute('aria-label','切换期号，当前为第 '+d.issue+' 期')
   $('which').textContent=d===data[0]?'最新开奖':'历史开奖'
@@ -73,7 +77,7 @@ function choose(e){
  checkDraw=data.find(d=>d.issue===rec.dataset.issue)
  showDraw(checkDraw)
  if($('modal').open)$('modal').close()
- if(!$('generate').hidden)location.hash='check'
+ if($('check').hidden)location.hash='check'
  $('which').scrollIntoView({block:'nearest'})
  notice('已切换到第 '+draw.issue+' 期')
 }
@@ -137,16 +141,21 @@ $('verify').onclick=()=>{
      <div class="balls">${balls(list[i],'',draw)}</div>
      <small>命中 ${r.redHits} 个红球 · ${r.blueHit?'命中蓝球':'未中蓝球'} ${r.note}</small></div>`).join('')+
      (bonus.length?'<p>本期另有'+bonus.map(l=>(l===6?'六等奖翻番奖':'二等奖特别奖')+'（每注 '+money(draw['bonus'+l])+'）').join('、')+'。是否符合整票派奖条件，请核对本期公告。</p>':'')+
-     '<p>仅核对单式基本奖与适用期的福运奖，未计倍数和额外派奖。请以 <a target="_blank" rel="noopener" href="'+draw.link+'">官方开奖公告 ↗</a> 为准。</p>')
+     '<p>仅核对单式基本奖与适用期的福运奖，未计倍数和额外派奖。请以 <a target="_blank" rel="noopener" href="'+draw.link+'">官方开奖公告 ↗</a> 为准。</p><button class="primary" id="remember">补记已买号码</button>')
+   const issue=draw.issue
+   $('remember').onclick=()=>{ $('modal').close();ledger.save(list,'兑奖补录',issue) }
  }catch(err){$('error').textContent=err.message}
 }
 $('rules').onclick=()=>openDialog('玩法说明',`<h3>双色球 · 单式兑奖</h3><p>选择票面期号，再从 01–33 选 6 个不同红球，从 01–16 选 1 个蓝球。红球不分顺序，每注只计最高奖。多注可一行一注粘贴，号码仅在本机核对。</p>
 <table><thead><tr><th>奖级</th><th>命中红球 + 蓝球</th><th>单注基本奖金</th></tr></thead><tbody>
 ${[['一等奖','6 + 1','按当期公告'],['二等奖','6 + 0','按当期公告'],['三等奖','5 + 1','3,000 元'],['四等奖','5 + 0 或 4 + 1','200 元'],['五等奖','4 + 0 或 3 + 1','10 元'],['六等奖','0–2 + 1','5 元'],['福运奖','3 + 0（特别规定期）','5 元']].map(row=>'<tr>'+row.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')}</tbody></table>
-<p>浮动奖金、特别规定和限额赔付以当期公告为准。本站不处理复式、胆拖和倍数，不包含整票派奖，不提供购票或奖金领取服务。</p>
-<h3>组合生成</h3><p>按最新收录的开奖期向前统计，与兑奖所选期号无关。每注一等奖概率均为 1 / 17,721,088。历史冷热和遗漏无法预测未来开奖。</p><a href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/" target="_blank" rel="noopener">查看中国福彩网 ↗</a>`)
+<p>浮动奖金、特别规定和限额赔付以当期公告为准。兑奖页按单倍单式计算，不包含整票派奖。本站不提供购票或奖金领取服务。</p>
+<h3>我的记录</h3><p>在组合页勾选实际购买的号码，或进入我的记录手动补录，核对期号和倍数后保存。开奖数据更新后会自动核奖。记录仅在本浏览器保存，请定期导出备份。</p><h3>组合生成</h3><p>按最新收录的开奖期向前统计，与兑奖所选期号无关。每注一等奖概率均为 1 / 17,721,088。历史冷热和遗漏无法预测未来开奖。</p><a href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/" target="_blank" rel="noopener">查看中国福彩网 ↗</a>`)
 
 const methods={
+ decay:'统计最近 200 期，起始权重为 1，最近一期出现加 1，每往前 5 期，增加的权重减半。历史回测略高于随机，尚不能证明有预测优势。',
+ lucky:'仅供娱乐。尾数为 6 或 8 的号码，生成权重设为其他号码的 3 倍。最近 400 期回测落后于均匀随机。',
+ spread:'5 注覆盖 30 个不同红球和 5 个不同蓝球。常规期至少中一注的理论概率约 32.93%，普通随机五注约 29.34%。但中一次 5 元仍亏 5 元，回测中奖金超过 10 元的比例反而更低。',
  mix:'红球按出现次数分成高、中、低三组，每组随机选 2 个，同次数随机排序。蓝球均匀随机。',
  freq:'红蓝球分别按「出现次数 + 1」加权抽取。在选定范围内出现越多，生成时被选中的机会越大。',
  gap:'红蓝球分别按「连续遗漏期数 + 1」加权抽取。范围内未出现的号码按整个统计期数计算。',
@@ -164,11 +173,38 @@ function showStats(){
 }
 function refresh(){
  const mode=$('strategy').value
- generated=generate(sample(),mode,+$('size').value)
+ if(mode==='decay'&&!$('period').disabled){$('period').dataset.previous=$('period').value;$('period').value='200'}
+ if(mode!=='decay'&&$('period').disabled)$('period').value=$('period').dataset.previous
+ $('period').disabled=mode==='decay'
+ const spread=mode==='spread'
+ if(spread&&!$('size').disabled){$('size').dataset.previous=$('size').value;$('size').value='5'}
+ if(!spread&&$('size').disabled)$('size').value=$('size').dataset.previous
+ $('size').disabled=spread
+ generated=spread?spreadFive():generate(sample(),mode,+$('size').value)
  $('through').textContent='截至第 '+data[0].issue+' 期'
- $('explain').textContent=methods[mode]
- $('picks').innerHTML=generated.map((t,i)=>`<div class="resultrow"><span class="muted">${pad(i+1)}</span><div class="balls">${balls(t)}</div><button class="muted" data-copy="${i}" aria-label="复制第 ${i+1} 注">${icon('copy',16)}<span>复制</span></button></div>`).join('')
+ $('explain').textContent=methods[mode]+(mode==='freq'&&$('period').value==='50'?' 下方为另行抽取的组合，首页参考号保持不变。':'')
+ $('picks').innerHTML=generated.map((t,i)=>`<div class="resultrow"><label class="picklabel"><input type="checkbox" aria-label="选择第 ${i+1} 注" value="${i}"><span class="balls">${balls(t)}</span></label><button class="muted" data-copy="${i}" aria-label="复制第 ${i+1} 注">${icon('copy',16)}<span>复制</span></button></div>`).join('')
+ syncPicked()
  showStats()
+}
+const picked=()=>Array.from($('picks').querySelectorAll('input:checked'),el=>generated[+el.value])
+function syncPicked(){
+ const count=picked().length
+ $('all').checked=count===generated.length
+ $('all').indeterminate=count>0&&count<generated.length
+ $('savePicks').disabled=!count
+ $('savePicks').textContent=count?'记录已买（'+count+' 注）':'记录所选'
+}
+$('all').onchange=()=>{
+ $('picks').querySelectorAll('input').forEach(el=>el.checked=$('all').checked)
+ syncPicked()
+}
+$('picks').onchange=syncPicked
+$('savePicks').onclick=()=>{
+ const list=picked()
+ if(!list.length)return
+ const name=$('strategy').selectedOptions[0].textContent
+ ledger.save(list,name+(['random','spread','lucky'].includes($('strategy').value)?'':' · '+$('period').selectedOptions[0].textContent))
 }
 async function copy(items){
  const text=items.map(format).join('\n')
@@ -189,17 +225,58 @@ $('freq').onclick=()=>{sort='count';showStats()}
 $('gap').onclick=()=>{sort='gap';showStats()}
 $('run').onclick=refresh
 for(const key of ['period','strategy','size'])$(key).onchange=refresh
+function showReference(){
+ const issue=nextIssue(data[0]),recent=data.slice(0,50)
+ const ref=referencePick(recent,issue)
+ $('future').textContent='第 '+issue+' 期'
+ $('reference').innerHTML=balls(ref)
+ $('referenceRange').textContent='统计第 '+recent.at(-1).issue+' 至 '+recent[0].issue+' 期。下方为各号码的历史出现次数。'
+ const reds=stats(recent),blues=stats(recent,true)
+ $('refWeights').innerHTML=[...ref.reds.map(n=>reds[n-1]),blues[ref.blue-1]].map((x,i)=>'<div>'+ball(x.n,i===6?'blue':'')+'<small>'+x.count+' 次</small></div>').join('')
+ $('copyRef').onclick=()=>copy([ref])
+ $('saveRef').onclick=()=>ledger.save([ref],'首页参考 · 近 50 期频次加权',issue)
+}
 function route(){
- const gen=location.hash==='#generate'
- $('check').hidden=gen;$('generate').hidden=!gen
- document.querySelectorAll('nav a').forEach((a,i)=>{
-   if(!!i===gen)a.setAttribute('aria-current','page')
+ const key=['#history','#generate'].includes(location.hash)?location.hash:'#check'
+ for(const a of document.querySelectorAll('nav a')){
+   const active=a.hash===key
+   $(a.hash.slice(1)).hidden=!active
+   if(active)a.setAttribute('aria-current','page')
    else a.removeAttribute('aria-current')
- })
+ }
  $('toast').hidden=true
- if(gen){showDraw(data[0]);if(!generated.length)refresh()}
- else showDraw(checkDraw || data[0])
- window.scrollTo(0,0)
+ $('suggestion').hidden=key==='#history'
+ $('suggestion').querySelector('a[href="#generate"]').hidden=key==='#generate'
+ if(key==='#history'){showDraw(data[0]);ledger.render()}
+ else if(key==='#generate'){showDraw(data[0]);if(!generated.length)refresh()}
+ else showDraw(checkDraw||data[0])
+ if(location.hash!=='#replay')$('replay').open=false
+ if(location.hash==='#replay'){
+   $('replay').open=true
+   $('suggestion').scrollIntoView({block:'start'})
+ }else window.scrollTo(0,0)
+}
+let updating=false,lastPoll=Date.now()
+async function pollDraws(){
+ if(updating||document.hidden||$('modal').open||Date.now()-lastPoll<60000)return
+ lastPoll=Date.now()
+ updating=true
+ try{
+   const res=await fetch('./draws.json?t='+Math.floor(Date.now()/300000),{cache:'no-store'})
+   if(!res.ok)return
+   const next=await res.json()
+   if(!Array.isArray(next)||next[0]?.issue<=data[0].issue||!next[0]?.reds||$('modal').open)return
+   const previous=data[0]
+   data.splice(0,data.length,...next)
+   showReference();updateReplay()
+   if(checkDraw===previous&&!ticket.reds.length&&!ticket.blue&&!$('text').value.trim()) checkDraw=data[0]
+   showDraw($('check').hidden?data[0]:checkDraw||data[0])
+   if(!$('history').hidden)ledger.render()
+   // Preserve any existing list of unsaved tickets until the user regenerates.
+   if(generated.length)$('through').textContent='有新开奖，重新生成可更新统计'
+   notice('第 '+next[0].issue+' 期开奖数据已更新')
+ }catch{ /* Keep the last successful snapshot on network errors. */ }
+ finally{updating=false}
 }
 async function load(){
  try{
@@ -207,8 +284,13 @@ async function load(){
    if(!res.ok)throw Error()
    data=await res.json()
    if(!data.length)throw Error()
-   $('period').innerHTML=[30,50,100,200,data.length].map(n=>`<option value="${n}" ${n===100?'selected':''}>近 ${n} 期</option>`).join('')
-   showDraw(data[0]);displayTicket()
+   $('period').innerHTML=[30,50,100,200,500].map(n=>`<option value="${n}" ${n===50?'selected':''}>近 ${n} 期</option>`).join('')
+   ledger=initHistory({root:$('history'),draws:data,openDialog,notice,icon})
+   setInterval(pollDraws,300000)
+   document.addEventListener('visibilitychange',pollDraws)
+   window.addEventListener('storage',()=>{if(!$('history').hidden)ledger.render()})
+   updateReplay=initReplay($('replay'),data)
+   showReference();showDraw(data[0]);displayTicket()
    $('loading').hidden=true;$('site').hidden=false
    window.addEventListener('hashchange',route);route()
  }catch{
