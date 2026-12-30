@@ -28,11 +28,39 @@ header{padding:20px 0;border-bottom:1px solid var(--line)}.eyebrow{color:var(--b
 #chart-tooltip .tip-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 #chart-tooltip .tip-row > :first-child{flex-shrink:0;white-space:nowrap}
 #chart-tooltip .tip-row > :last-child{min-width:0;text-align:right}
-#chart-tooltip .tip-signal{margin-top:6px;padding-top:5px;border-top:1px solid var(--line);white-space:nowrap}
+#chart-tooltip .tip-signal span{display:block}
+#chart-tooltip .tip-signal{margin-top:6px;padding-top:5px;border-top:1px solid var(--line)}
 .signal-toggle{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:13px;margin-left:4px}
-#chart-tooltip .tip-growth{color:var(--blue)}#chart-tooltip .tip-red{color:#a24a10}
+.tip-growth{color:var(--blue)}.tip-red{color:#a24a10}
+.weights{display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:8px}
+.weights>div+div{border-left:1px solid var(--line)}
+.weights .number{display:block;margin:0;font-size:clamp(28px,4vw,40px)}
+.weights span{font-size:13px}
+.signal-pair{display:flex;gap:5px 14px;flex-wrap:wrap;font-size:14px;font-variant-numeric:tabular-nums}
+.signal-pair span{white-space:nowrap}
+.signal-note{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:13px 21px}
+.signal-note[hidden]{display:none}
+.signal-note strong{font-size:15px}
+.signal-note small{display:block}
+#preview-pair{font-weight:600;column-gap:24px}
+#signal-history .panel-head{flex-wrap:wrap;gap:8px}
+#signal-history button{font-size:13px;padding:5px 11px}
+#signal-history td{font-size:14px;font-variant-numeric:tabular-nums}
+#signal-history td strong{margin-right:10px}
+#signal-history tr:last-child td{border-bottom:none}
+@media(max-width:650px){
+  #signal-history td,#signal-history th,#allocation-rules td,#allocation-rules th{padding:7px 2px;font-size:12px}
+  #signal-history td strong{display:block;margin:0}
+  #signal-history :is(td,th):nth-child(2),#signal-history :is(td,th):last-child:not([colspan]){display:none}
+  #signal-history td:first-child small{display:block}
+  .signal-pair{font-size:13px}
+  #preview-pair{column-gap:12px}
+  .signal-note{padding:12px 15px}
+  .card .muted{font-size:13px}
+}
+@media(min-width:651px){#signal-history td:first-child small{display:none}}
 #chart{height:300px}.gain{color:#b63c36}.loss{color:#176755}.phase-note{margin:9px 0}
-@media(max-width:650px){#chart{height:230px}.chart-head{align-items:start;flex-direction:column}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card:last-child{grid-column:1/-1}}
+@media(max-width:650px){#chart{height:270px}.chart-head{align-items:start;flex-direction:column}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card:last-child{grid-column:1/-1}}
 
 .simulator-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
 .simulator-form label{display:grid;gap:5px;font-size:13px;color:var(--muted)}
@@ -62,32 +90,41 @@ header{padding:20px 0;border-bottom:1px solid var(--line)}.eyebrow{color:var(--b
 <section class="grid" aria-label="最新指标">
   <div class="card"><p class="label">最新创红比</p><p class="number" id="ratio">—</p><p class="muted" id="r-time">等待数据</p></div>
   <div class="card"><p class="label">最新 z 值</p><p class="number accent" id="z">—</p><p class="muted" id="zone">等待数据</p></div>
-  <div class="card"><p class="label">已生效的创业板信号仓位</p><p class="number" id="weight">—</p><p class="muted" id="red-weight">按月末收盘更新</p></div>
+  <div class="card"><p class="label">已生效仓位 · 月末确认</p>
+    <div class="weights">
+      <div class="tip-growth"><span>创业板</span><strong class="number" id="weight">—</strong></div>
+      <div class="tip-red"><span>红利</span><strong class="number" id="red-weight">—</strong></div>
+    </div>
+  </div>
 </section>
+<div class="panel signal-note" id="outlook" hidden>
+  <div><strong id="outlook-title"></strong><small>按当前 z 值预估，以月末正式收盘为准</small></div>
+  <div class="signal-pair" id="preview-pair"></div>
+</div>
 <div class="close-summary">
   <section class="panel">
     <h2>最近交易日正式收盘</h2>
     <p class="close-reading" id="official">等待数据</p>
-    <p class="muted">用于跟踪走势，只有月末最后一个交易日的收盘值才用于换仓。</p>
+    <p class="muted">平日只跟踪走势，调仓以月末最后一个交易日的正式收盘为准。</p>
   </section>
   <section class="panel">
     <h2>上次月末策略判断</h2>
     <p class="close-reading" id="month">等待数据</p>
-    <p class="muted">策略从这次月末判断继承仓位。<a href="#allocation-rules">查看换仓规则</a></p>
+    <div class="signal-pair" id="confirmed-pair"></div>
   </section>
 </div>
 <section class="panel" id="allocation-rules" aria-labelledby="allocation-heading">
 <h2 id="allocation-heading">月末换仓规则</h2>
-<p class="muted">每天计算 z，只在每月最后一个交易日按正式收盘 z 决定创业板仓位。其余交易日沿用上次仓位，剩余仓位配置中证红利全收益。</p>
 <div class="table-wrap"><table>
-<thead><tr><th>月末 z</th><th>创业板仓位</th></tr></thead>
+<thead><tr><th>月末 z</th><th class="tip-growth">创业板仓位</th><th class="tip-red">红利仓位</th></tr></thead>
 <tbody>
-<tr><td>z ≤ −1.5</td><td>全仓创业板（100%）</td></tr>
-<tr><td>−1.5 &lt; z ≤ −1</td><td>至少 50%，已有 100% 就继续持有</td></tr>
-<tr><td>−1 &lt; z &lt; +1</td><td>维持上次仓位</td></tr>
-<tr><td>+1 ≤ z &lt; +1.5</td><td>至多 50%，已有 0% 就继续持有红利</td></tr>
-<tr><td>z ≥ +1.5</td><td>设为 0%，全部切到红利</td></tr>
+<tr><td>z ≤ −1.5</td><td>100%</td><td>0%</td></tr>
+<tr><td>−1.5 &lt; z ≤ −1</td><td>至少 50%</td><td>至多 50%</td></tr>
+<tr><td>−1 &lt; z &lt; +1</td><td>维持原仓位</td><td>维持原仓位</td></tr>
+<tr><td>+1 ≤ z &lt; +1.5</td><td>至多 50%</td><td>至少 50%</td></tr>
+<tr><td>z ≥ +1.5</td><td>0%</td><td>100%</td></tr>
 </tbody></table></div>
+<p class="muted">两边仓位合计 100%。若已满足“至少”或“至多”的要求，就维持原仓位。</p>
 </section>
 <section class="panel" aria-label="交互图表">
   <div class="panel-head chart-head"><h2>创红比与指标走势</h2><div class="chart-controls" id="period" aria-label="时间周期">
@@ -125,6 +162,10 @@ header{padding:20px 0;border-bottom:1px solid var(--line)}.eyebrow{color:var(--b
     <div id="range-limits" class="muted"></div>
   </div>
 </section>
+<section class="panel" id="signal-history">
+  <div class="panel-head"><h2>已确认的月末调仓</h2><button type="button" id="show-history" aria-expanded="false" aria-controls="changes" hidden>展开全部</button></div>
+  <div class="table-wrap"><table><thead><tr><th>月末日期</th><th>收盘 z</th><th class="tip-growth">创业板</th><th class="tip-red">红利</th><th>触发规则</th></tr></thead><tbody id="changes"><tr><td colspan="5">等待数据</td></tr></tbody></table></div>
+</section>
 <section class="panel" aria-label="模拟买入">
   <h2>模拟买入 · 持有到现在</h2>
   <form id="sim-form">
@@ -155,11 +196,7 @@ header{padding:20px 0;border-bottom:1px solid var(--line)}.eyebrow{color:var(--b
 <h2>信号怎么计算</h2>
 <p><strong>先算比值，再算 z。</strong>用创业板价格指数收盘点位除以中证红利全收益指数收盘点位，得到 R。将当天 ln(R) 与此前 1250 个共同交易日的均值比较，再除以上述窗口的总体标准差。窗口从前一交易日往回数。</p>
 <p><strong>每天算，月末才判断。</strong>只以每月最后交易日正式收盘 z 更新信号仓位。从全红利开始回放，历史不足 1250 天时仍持有红利。页面仓位由规则推算。遇到月末工作日休市，待下一月首个正式收盘数据到达后确认上月信号。</p>
-<p><strong>盘中值是估算。</strong>用上一正式交易日的全收益点位，乘以红利价格指数相对昨收的变化比例。盘中越线仅显示所处区间。等全收益日线发布后，页面显示正式收盘值。</p>
-</section>
-<section class="panel">
-<h2>最近发生的仓位变化</h2>
-<div class="table-wrap"><table><thead><tr><th>月末日期</th><th>收盘 z</th><th>创业板仓位</th><th>触发规则</th></tr></thead><tbody id="changes"><tr><td colspan="4">等待数据</td></tr></tbody></table></div>
+<p><strong>盘中值是估算。</strong>用上一正式交易日的全收益点位，乘以红利价格指数相对昨收的变化比例。盘中越线只更新预估，已确认的信号保持不变。等全收益日线发布后，页面显示正式收盘值。</p>
 </section>
 <footer class="muted">数据来自 <a href="https://www.csindex.com.cn/#/indices/family/detail?indexCode=H00922">中证指数</a> 和 <a href="https://qt.gtimg.cn/q=sz399006,sh000922">腾讯行情</a>。盘中报价每 30 秒刷新。正式日线由 GitHub Actions 在收盘后更新，页面每分钟检查收盘数据版本，切回页面时立即检查。</footer>
 </main>
@@ -289,11 +326,64 @@ get('range-reset').addEventListener('click',()=>{
 });
 new ResizeObserver(drawRangeOverview).observe(rangeTrack);
 
-function signalAction(change){
-  if(change.from===0)return '买入';
-  if(change.weight===0)return '清仓';
-  return change.weight>change.from?'加仓':'减仓';
+// Only the conditional preview uses these rules (data_model.py: rebalance).
+// Confirmed signals always come from the published month-end decisions.
+function previewWeight(z,weight){
+  if(z<=-1.5)return 100;
+  if(z<=-1)return Math.max(weight,50);
+  if(z>=1.5)return 0;
+  if(z>=1)return Math.min(weight,50);
+  return weight;
 }
+function signalAction(from,to){
+  if(from===to)return '维持';
+  if(from===0)return '买入';
+  if(to===0)return '清仓';
+  return to>from?'加仓':'减仓';
+}
+function signalLegs({from,weight}){
+  return [
+    {name:'创业板',style:'tip-growth',from,to:weight},
+    {name:'红利',style:'tip-red',from:100-from,to:100-weight}
+  ].map(leg=>({...leg,action:signalAction(leg.from,leg.to),
+    allocation:leg.from===leg.to?pct(leg.to):pct(leg.from)+' → '+pct(leg.to)}));
+}
+function renderPair(container,change){
+  container.replaceChildren();
+  if(!change)return;
+  for(const leg of signalLegs(change)){
+    const item=document.createElement('span');
+    item.className=leg.style;
+    item.textContent=leg.name+leg.action+' '+leg.allocation;
+    container.append(item);
+  }
+}
+function renderHistory(data){
+  const changes=data.allocation_changes || data.changes;
+  const toggle=get('show-history'), expanded=toggle.getAttribute('aria-expanded')==='true';
+  toggle.hidden=changes.length<=2;
+  toggle.textContent=expanded?'收起记录':'查看全部 '+changes.length+' 次';
+  const tbody=get('changes');tbody.replaceChildren();
+  for(const change of changes.slice(expanded?0:-2).reverse()){
+    const row=tbody.insertRow(), date=row.insertCell(), z=document.createElement('small');
+    z.textContent='z '+num(change.z);
+    date.append(change.date,z);
+    row.insertCell().textContent=num(change.z);
+    for(const leg of signalLegs(change)){
+      const cell=row.insertCell(), action=document.createElement('strong');
+      cell.className=leg.style;
+      action.textContent=leg.action;
+      cell.append(action,leg.allocation);
+    }
+    row.insertCell().textContent=change.rule;
+  }
+  if(!changes.length){const cell=tbody.insertRow().insertCell();cell.colSpan=5;cell.textContent='暂无仓位变化';}
+}
+get('show-history').addEventListener('click',event=>{
+  const button=event.currentTarget;
+  button.setAttribute('aria-expanded',button.getAttribute('aria-expanded')!=='true');
+  renderHistory(dataSet);
+});
 function groupSignals(points){
   const result=new Map();
   if(!dataSet || period==='minute' || !get('chart-signals').checked)return result;
@@ -307,28 +397,78 @@ function groupSignals(points){
   }
   return result;
 }
-function paintSignals(ctx, groups, points, x, y, value, top, bottom, right){
-  for(const [i,changes] of groups){
-    const last=changes.at(-1), up=last.weight>last.from;
-    const color=up?'#174cb0':'#a34c13';
-    const x0=x(i), y0=y(value(points[i]));
-    const label=changes.length>1?changes.length+' 次调仓':signalAction(last)+'创业板';
-    const above=up ? y0>top+30 : y0>bottom-27;
-    const y1=above?y0-15:y0+15;
-    const width=ctx.measureText(label).width+12;
-    const start=Math.min(right-width,Math.max(62,x0-width/2));
-    ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0,y1);ctx.stroke();
-    ctx.fillStyle=color;ctx.beginPath();ctx.arc(x0,y0,4,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=up?'#e6efff':'#fff0e3';ctx.fillRect(start,y1-9,width,18);
-    ctx.fillStyle=color;ctx.textAlign='center';ctx.fillText(label,start+width/2,y1+4);
+// Keep hit areas for both the dots and their offset labels.
+let signalLabels=[], signalDots=[];
+function placeLabel({i,x,y,above=true},w,h,left,right,bottom){
+  // Put nearby labels on opposite sides and keep the signal dots uncovered.
+  const neighbor=signalDots.find(m=>m.i!==i && Math.abs(x-m.x)<w+4 && Math.abs(y-m.y)<h+20);
+  const offsets=neighbor ? (neighbor.x>x?[-w-2,-w/2,2]:[2,-w/2,-w-2]) : [-w/2,-w-2,2];
+  for(const gap of [10,33,56]){
+    for(const up of [above,!above]){
+      const b=up?y-h-gap:y+gap;
+      if(b<0 || b+h>bottom+6)continue;
+      for(const offset of offsets){
+        const a=Math.max(left,Math.min(x+offset,right-w));
+        if(signalLabels.some(r=>a<r.a+r.w+3 && a+w+3>r.a && b<r.b+r.h+3 && b+h+3>r.b))continue;
+        if(signalDots.some(m=>m.x>a-5 && m.x<a+w+5 && m.y>b-5 && m.y<b+h+5))continue;
+        return {i,a,b,w,h};
+      }
+    }
   }
+  return null;
+}
+function paintSignals(ctx,groups,points,x,y,lines,bottom,left,right,dense){
+  const marks=signalDots, compact=right-left<520 || groups.size>5;
+  for(const [i,changes] of groups){
+    const anchor=n=>({i,x:x(i),y:y(lines[n][1](points[i]))});
+    if(period==='year' || changes.length>1){
+      // Annual points are year-end observations, not the actual execution dates.
+      marks.push({...anchor(0),rows:[{text:changes.length+' 次调仓',tone:2}]});
+      continue;
+    }
+    const rows=signalLegs(changes[0]).map((leg,tone)=>({
+      text:(compact && metric==='indices'?'':leg.name)+leg.action,tone
+    }));
+    if(metric==='indices'){
+      const growth=anchor(0), red=anchor(1), growthAbove=growth.y<=red.y;
+      marks.push({...growth,above:growthAbove,rows:[rows[0]]},
+        {...red,above:!growthAbove,rows:[rows[1]]});
+    }else{
+      marks.push({...anchor(0),above:changes[0].weight>changes[0].from,rows});
+    }
+  }
+  const ink=['#174cb0','#97430d','#415572'], fill=['#e6efff','#fff0e3','#eef2f8'];
+  ctx.save();
+  ctx.font=compact?'600 11px system-ui':'600 12px system-ui';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  const latest=marks.at(-1)?.i;
+  for(const mark of marks){
+    const {i,x:px,y:py,rows}=mark;
+    const w=Math.max(...rows.map(row=>ctx.measureText(row.text).width))+12,h=rows.length*19;
+    const box=dense && i!==latest ? null : placeLabel(mark,w,h,left,right,bottom);
+    const color=rows.length===2?ink[2]:ink[rows[0].tone];
+    if(box){
+      signalLabels.push(box);
+      const {a,b}=box;
+      ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px,py);
+      ctx.lineTo(Math.max(a+6,Math.min(px,a+w-6)),py<b?b:b+h);ctx.stroke();
+      rows.forEach(({text,tone},j)=>{
+        const rowY=b+j*19;
+        ctx.fillStyle=fill[tone];ctx.fillRect(a,rowY,w,19);
+        ctx.fillStyle=ink[tone];ctx.fillText(text,a+w/2,rowY+10);
+      });
+    }
+    ctx.fillStyle=color;ctx.strokeStyle='#fff';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(px,py,4.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+  ctx.restore();
 }
 function draw() {
   const canvas=get('chart'), ctx=canvas.getContext('2d'), dpr=window.devicePixelRatio || 1;
   const w=canvas.clientWidth, h=canvas.clientHeight, left=62, right=w-15, top=13, bottom=h-28;
   canvas.width=w*dpr; canvas.height=h*dpr; ctx.scale(dpr,dpr);
   const points=series(), legend=get('legend'), detail=get('chart-detail');
-  legend.replaceChildren();get('chart-tooltip').hidden=true;
+  signalLabels=[];signalDots=[];legend.replaceChildren();get('chart-tooltip').hidden=true;
   if(!points.length || w<100){detail.textContent=dataSet?'暂无可对齐的分时数据。':'等待行情…';return;}
   const first=points[0], signals=groupSignals(points);
   const lines = {
@@ -344,11 +484,14 @@ function draw() {
     period==='month'?'每月最后一条正式收盘，进行中的月份取最新收盘':
     period==='year'?'每年最后一条正式收盘，进行中的年份取最新收盘':'日线正式收盘';
   legend.append(note);
-  if(signals.size)legend.append(period==='day'?'标记为创业板加减仓，红利作相反调整':'标记为当期内的调仓，悬停看两边仓位');
-  if(metric==='indices')legend.append('以当前视图首点为基准，比较累计涨跌幅');
+  if(metric==='indices')note.textContent+=' · 以区间首点为基准';
+  const dense=period!=='year' && signals.size*74>right-left;
+  if(signals.size)legend.append(period==='year'?'按年汇总，点按查看每次调仓':
+    dense?'标注最近一次调仓，点按圆点查看其他记录':'点按标记查看调仓明细');
   const threshold=metric==='z'?[-1.5,-1,0,1,1.5]:[];
   const values=lines.flatMap(([,value])=>points.map(value)).concat(threshold);
-  const low=Math.min(...values),high=Math.max(...values),pad=(high-low || Math.abs(high) || 1)*.09;
+  const padding=period==='minute' ? .09 : metric==='indices' ? .16 : .22;
+  const low=Math.min(...values),high=Math.max(...values),pad=(high-low || Math.abs(high) || 1)*padding;
   const min=low-pad,max=high+pad, y=v=>bottom-(v-min)/(max-min)*(bottom-top);
   const x=i=>left+(right-left)*i/Math.max(points.length-1,1);
   const format=v=>metric==='ratio'?num(v,4):metric==='z'?num(v):signed(v,1)+'%';
@@ -366,9 +509,8 @@ function draw() {
     ctx.strokeStyle=colors[n];ctx.lineWidth=1.85;ctx.beginPath();
     points.forEach((p,i)=>i?ctx.lineTo(x(i),y(value(p))):ctx.moveTo(x(i),y(value(p))));ctx.stroke();
   });
-  paintSignals(ctx,signals,points,x,y,lines[0][1],top,bottom,right);
   ctx.fillStyle='#50617c';
-  const ticks=Math.min(w<450?3:5,points.length);
+  const ticks=Math.min(w<290?2:w<450?3:5,points.length);
   for(let j=0;j<ticks;j++){
     const i=Math.round(j*(points.length-1)/Math.max(1,ticks-1));
     const raw=chartTime(points[i]), label=period==='year'?raw.slice(0,4):period==='month'?raw.slice(0,7):raw;
@@ -377,6 +519,7 @@ function draw() {
   const i=Math.min(selected ?? points.length-1,points.length-1), p=points[i];
   ctx.strokeStyle='#9eb2d1';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x(i),top);ctx.lineTo(x(i),bottom);ctx.stroke();
   lines.forEach(([,value],n)=>{ctx.fillStyle=colors[n];ctx.beginPath();ctx.arc(x(i),y(value(p)),4,0,Math.PI*2);ctx.fill();});
+  paintSignals(ctx,signals,points,x,y,lines,bottom,left,right,dense);
   detail.textContent=chartTime(p)+'  ·  创红比 '+num(p.ratio,4)+'  ·  z '+num(p.z)+'  ·  '+
     (metric==='strategy'?'策略累计收益 '+signed((p.equity-1)*100)+'%':
     '创业板 '+num(p.growth)+' 点  /  红利全收益 '+num(p.dividend)+' 点'+(period==='minute'?'（估算）':''));
@@ -394,6 +537,10 @@ function drawTooltip(p, first, x, width, height, signals){
     ['z 值',num(p.z),'']
   ];
   if(metric==='strategy')rows.push(['策略累计收益',signed((p.equity-1)*100)+'%','']);
+  if(signals.length>1){
+    title.textContent=p.date.slice(0,4)+' 年 · '+signals.length+' 次调仓';
+    rows.length=0;
+  }
   for(const [label,value,style] of rows){
     const line=document.createElement('div'), key=document.createElement('span'), val=document.createElement('span');
     line.className='tip-row '+style;key.textContent=label;val.textContent=value;line.append(key,val);tooltip.append(line);
@@ -402,19 +549,9 @@ function drawTooltip(p, first, x, width, height, signals){
     const line=document.createElement('div');
     line.className='tip-signal';
     const heading=document.createElement('strong');
-    heading.textContent=change.date+' · '+signalAction(change)+'创业板';
-    line.append(heading);
-    for(const [label, from, to] of [
-      ['创业板指', change.from, change.weight],
-      ['红利全收益', 100-change.from, 100-change.weight]
-    ]){
-      const weights=document.createElement('div');
-      weights.textContent=label+' '+pct(from)+' → '+pct(to);
-      line.append(weights);
-    }
-    const z=document.createElement('div');
-    z.textContent='月末收盘 z '+num(change.z);
-    line.append(z);
+    heading.textContent=period==='year'?change.date+' · 月末 z '+num(change.z):'月末调仓';
+    renderPair(line,change);
+    line.prepend(heading);
     tooltip.append(line);
   }
   tooltip.hidden=false;
@@ -440,18 +577,31 @@ function selectPoint(event){
   const box=event.currentTarget.getBoundingClientRect();
   cursorY=event.clientY-box.top;
   const relativeX=event.clientX-box.left;
+  const hit=signalLabels.find(r=>relativeX>=r.a && relativeX<=r.a+r.w && cursorY>=r.b && cursorY<=r.b+r.h);
+  if(hit){selected=hit.i;draw();return;}
   const width=box.width-77;
   selected=Math.max(0,Math.min(points.length-1,Math.round((relativeX-62)/width*(points.length-1))));
-  let closest=8;
-  for(const index of groupSignals(points).keys()){
-    const distance=Math.abs(relativeX-(62+width*index/Math.max(points.length-1,1)));
-    if(distance<closest){closest=distance;selected=index;}
+  // Snap near a signal date, then use both coordinates to distinguish adjacent dots.
+  let closestX=7;
+  for(const dot of signalDots){
+    const distance=Math.abs(relativeX-dot.x);
+    if(distance<closestX){closestX=distance;selected=dot.i;}
+  }
+  let closest=event.pointerType==='touch'?18:10;
+  for(const dot of signalDots){
+    const distance=Math.hypot(relativeX-dot.x,cursorY-dot.y);
+    if(distance<closest){closest=distance;selected=dot.i;}
   }
   draw();
 }
 get('chart').addEventListener('pointermove',selectPoint);
 get('chart').addEventListener('pointerdown',selectPoint);
-get('chart').addEventListener('pointerleave',()=>{selected=null;draw();});
+get('chart').addEventListener('pointerleave',event=>{
+  if(event.pointerType!=='touch'){selected=null;draw();}
+});
+document.addEventListener('pointerdown',event=>{
+  if(selected!==null && event.target!==get('chart')){selected=null;draw();}
+});
 new ResizeObserver(draw).observe(get('chart'));
 function renderPhases(phases){
   const body=get('phases');body.replaceChildren();
@@ -649,23 +799,23 @@ async function update() {
     get('ratio').textContent=num(p.ratio,4);
     get('z').textContent=num(p.z);
     get('r-time').textContent=data.estimate
-      ? p.time.slice(8,10)+':'+p.time.slice(10,12)+' 北京时间 · 盘中估算'
+      ? p.time.slice(8,10)+':'+p.time.slice(10,12)+' 北京时间 · '+(p.time.slice(8,12)>='1500'?'收盘估算':'盘中估算')
       : p.date+' · 正式收盘';
     get('zone').textContent=zone(p.z)+(data.estimate?' · 仅供观察':'');
     get('weight').textContent=pct(data.weight);
-    get('red-weight').textContent='全收益红利 '+pct(100-data.weight);
+    get('red-weight').textContent=pct(100-data.weight);
     const o=data.official,m=data.latest_month;
     get('official').textContent=o.date+'  ·  比值 '+num(o.ratio,4)+'  ·  z '+num(o.z);
     get('month').textContent=m?m.date+'  ·  z '+num(m.z)+'  ·  '+m.rule:'暂无已确认月末';
+    renderPair(get('confirmed-pair'),m);
+    get('outlook').hidden=!data.estimate && m?.date===o.date;
+    const target=previewWeight(p.z,data.weight);
+    get('outlook-title').textContent=target===data.weight?'预计维持当前仓位':'已达调仓阈值 · 待月末确认';
+    renderPair(get('preview-pair'),{from:data.weight,weight:target});
     get('status').classList.toggle('error',!!data.warnings.length);
     get('status').textContent='检查于 '+data.as_of.slice(0,19).replace('T',' ')+'（北京时间）'+
        (data.warnings.length?'  ·  '+data.warnings.join(' '):'');
-    const tbody=get('changes');tbody.replaceChildren();
-    for(const d of [...data.changes].reverse()){
-      const row=tbody.insertRow();
-      for(const value of [d.date,num(d.z),pct(d.from)+' → '+pct(d.weight),d.rule])row.insertCell().textContent=value;
-    }
-    if(!data.changes.length){const cell=tbody.insertRow().insertCell();cell.colSpan=4;cell.textContent='暂无仓位变化';}
+    renderHistory(data);
     dataSet=data;renderRange();drawRangeOverview();renderPhases(data.phases);draw();
     const dateInput=get('sim-date');
     dateInput.min=data.simulation_closes[0][0];
