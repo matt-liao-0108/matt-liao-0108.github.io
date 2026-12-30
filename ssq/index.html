@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f5f7fc">
 <title>双色球助手 · 号码兑奖与组合生成</title>
-<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css?v=6">
-<script type="module" src="app.mjs?v=6"></script>
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css?v=7">
+<script type="module" src="app.mjs?v=7"></script>
 <link rel="stylesheet" href="history.css">
 </head>
 <body>
@@ -96,8 +96,16 @@
 <div id="generate" hidden class="layout">
 <section class="box generator">
 <div class="panelhead"><h2>生成组合</h2><span class="muted" id="through"></span></div>
-<div class="params"><label>统计范围<select id="period"></select></label><label>生成方式<select id="strategy"><option value="profit" selected>单期盈利 · 五注</option><option value="term">长期累计 · 五注</option><option value="mix">冷热搭配</option><option value="freq">频次加权</option><option value="gap">遗漏加权</option><option value="random">均匀随机</option><option value="decay">近期加权</option><option value="lucky">幸运尾数（娱乐）</option><option value="spread">五注分散</option></select></label><label>组合数量<select id="size"><option>1</option><option>3</option><option selected>5</option><option>10</option></select></label></div>
-<div id="weightRow" hidden><label>五注取号方式<select id="variant"></select></label><button class="secondary" id="restoreGroup">恢复固定五注</button></div>
+<div class="params">
+  <label>生成方式<select id="strategy">
+    <option value="profit" selected>单期盈利 · 五注</option><option value="term">长期累计 · 五注</option>
+    <option value="mix">冷热搭配</option><option value="freq">频次加权</option><option value="gap">遗漏加权</option>
+    <option value="random">均匀随机</option><option value="decay">近期加权</option><option value="lucky">幸运尾数（娱乐）</option><option value="spread">五注分散</option>
+  </select></label>
+  <label id="weightRow" hidden>五注取号方式<select id="variant"></select></label>
+  <label>统计范围<select id="period"></select></label>
+  <label>组合数量<select id="size"><option>1</option><option>3</option><option selected>5</option><option>10</option></select></label>
+</div>
 <div id="termPlan" hidden>
   <div class="params">
     <label>总期数<select id="termCount"><option>150</option><option>450</option><option>750</option><option>1500</option><option>1908</option><option selected>2108</option></select></label>
@@ -109,7 +117,13 @@
 </div>
 <p id="explain"></p><div hidden id="modeOdds"></div>
 <button class="primary" id="run"><i data-i="shuffle"></i>重新生成</button>
-<div class="panelhead resulthead"><h3 id="groupTitle">参考组合</h3><a id="reportLink" href="./backtest.html" class="secondary">查看回测<i data-i="out"></i></a></div>
+<div class="panelhead resulthead">
+  <h3 id="groupTitle">参考组合</h3>
+  <div class="resultActions">
+    <button class="secondary" id="restoreGroup" hidden>恢复固定五注</button>
+    <a id="reportLink" href="./backtest.html" class="secondary">查看回测<i data-i="out"></i></a>
+  </div>
+</div>
 <div class="pickbar"><label><input id="all" type="checkbox">全选</label><div class="tools"><button class="secondary" id="copyall"><i data-i="copy"></i>全部复制</button><button id="savePicks" disabled>记录已买</button></div></div>
 <div id="picks" aria-live="polite"></div>
 <p class="fine"><a href="./long.html">长期累计模拟与逐期回测 ↗</a>　每期独立开奖，任意一注中一等奖的概率均为 1 / 17,721,088。历史冷热无法预测下期号码。五注的搭配会改变整期盈亏分布，无法提高单注的平均回报。</p>

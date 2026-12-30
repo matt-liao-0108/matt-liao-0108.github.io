@@ -207,7 +207,7 @@ async function refresh(fixed=false){
  $('period').disabled=!!period
  $('weightRow').hidden=!profit
  $('termPlan').hidden=!term
- $('restoreGroup').disabled=fixed
+ $('restoreGroup').hidden=!profit||fixed
  const spread=mode==='spread'||profit||term
  if(spread&&!$('size').disabled){$('size').dataset.previous=$('size').value;$('size').value='5'}
  if(!spread&&$('size').disabled)$('size').value=$('size').dataset.previous
@@ -250,7 +250,10 @@ async function refresh(fixed=false){
    const plan=planInfo(special)
    generatedSource='五注组合 · '+(special?'福运奖':'常规')+' · '+variants[variant]+(fixed?' · 固定':' · 另抽')
    generated=special===null?[]:plannedFive(generatedIssue,data,variant,fixed?undefined:Math.random)
-   $('explain').textContent=plan.name+'。'+plan.info+' '+plan.risk
+   const heading=document.createElement('strong')
+   heading.textContent=plan.name
+   $('explain').replaceChildren(heading,plan.info)
+   if(plan.risk)$('explain').append(document.createElement('br'),plan.risk)
    const note={
      adaptive:'均匀取号，统计范围只影响号码统计。',
      adaptiveFreq:'按前 50 期出现次数加 1 取号。共同样本 1,908 期中，模拟盈利期占比为 8.13%。',

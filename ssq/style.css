@@ -101,10 +101,42 @@ td,th{padding:8px 5px;border-bottom:1px solid var(--line)}
 th{color:var(--muted);font-size:13px}
 td:last-child,th:last-child{text-align:right}
 #toast{position:fixed;bottom:5vh;left:50%;transform:translateX(-50%);border-radius:12px;padding:10px 17px;background:#192338;color:white;z-index:5}
-.params{gap:15px;margin-top:22px}
-.params label{flex:1;color:var(--muted)}
-.params select{display:block;margin-top:7px;padding:10px 8px;font-size:14px;color:var(--text);font-weight:500}
-.generator .resulthead{margin:18px 0 5px}
+.generator{container-type:inline-size}
+.params{gap:12px;margin-top:18px}
+.params label{flex:1;min-width:0;white-space:nowrap;color:var(--muted)}
+.generator>.params{display:grid;grid-template-columns:1.5fr 1fr .8fr}
+.generator>.params:has(#weightRow:not([hidden])){grid-template-columns:1.32fr 1.28fr 1fr .8fr}
+.params select,.params input{display:block;width:100%;min-width:0;margin-top:6px;height:42px;border-radius:9px;color:var(--text);font-size:14px;font-weight:500;padding:0 12px}
+.params select{
+ appearance:none;padding-right:32px;
+ background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%2365738a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 10px center
+}
+.params select:enabled:hover,.params input:hover{border-color:#9db4ec}
+.params select:disabled{
+ cursor:default;opacity:1;color:#5c6d88;-webkit-text-fill-color:currentColor;background-color:#f5f7fb;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23818fa6' stroke-width='1.4'%3E%3Crect x='3' y='7' width='10' height='7' rx='2'/%3E%3Cpath d='M5 7V5a3 3 0 0 1 6 0v2'/%3E%3C/svg%3E")
+}
+#explain strong{display:block;font-size:15px;font-weight:600;color:var(--text);margin-bottom:3px}
+.generator .resulthead{margin:18px 0 5px;flex-wrap:wrap}
+.resultActions{display:flex;align-items:center;gap:18px;margin-left:auto;white-space:nowrap}
+.resultActions>*{min-height:32px}
+@container (max-width:520px){
+ .params{gap:10px;margin-top:14px}
+ .params select{padding:0 28px 0 10px;background-position:right 8px center}
+ .generator>.params:has(#weightRow:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:380px){
+ .generator>.params{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .generator>.params:has(#weightRow[hidden]) label:first-child{grid-column:1/-1}
+ .params label{font-size:13px}
+ .resultActions{gap:12px;font-size:13px}
+}
+@container (max-width:305px){
+ .params select{font-size:13px;padding-left:8px}
+ .resultActions{gap:8px;font-size:12px}
+ .resulthead h3{font-size:15px}
+}
+@media(forced-colors:active){.params select{appearance:auto;background-image:none;padding-right:4px}}
 .resultrow{padding:12px 0;gap:8px;border-bottom:1px solid var(--line)}
 .resultrow .ball{--size:35px;font-size:15px}
 .generator .fine{font-size:13px;margin-bottom:0}
@@ -168,8 +200,6 @@ td:last-child,th:last-child{text-align:right}
  .rec .balls{gap:5px}
  .rec small{display:block;margin:0}
  .rec .ball,#list .rec .ball{--size:clamp(24px,6.6vw,32px);font-size:12px}
- .params{gap:8px}
- .params select{font-size:13px;padding:10px 3px}
  .resultrow .ball,.ticket .ball{--size:clamp(25px,7vw,34px);font-size:13px}
  .resultrow .balls,.ticket .balls{gap:5px}
  .resultrow button span{display:none}
@@ -200,8 +230,6 @@ td:last-child,th:last-child{text-align:right}
  .rec .ball,#list .rec .ball{--size:6.5vw;font-size:11px}
  .rec small{font-size:10px}
  .rec strong{font-size:12px}
- .params{gap:4px}
- .params select{font-size:12px}
  .toggle button{padding:4px 8px}
 }
 
@@ -339,17 +367,12 @@ td:last-child,th:last-child{text-align:right}
  .planTools{gap:7px}.planTools a{font-size:12px}
  .planTools .primary{padding:0 10px}
  #copyFive svg{display:none}
- .params label:has(#strategy){flex:1.45}
  .generator .panelhead{flex-wrap:wrap}
 }
 @media(max-width:365px){
  #fiveRows .balls{gap:2px}#fiveRows .ball{font-size:12px}
  .planTools a{width:100%}.planTools{justify-content:space-between}
 }
-#weightRow,#weightRow label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-#weightRow{justify-content:space-between;margin:13px 0 0;font-size:13px;color:var(--muted)}
-#weightRow select{width:auto;padding:6px 9px;color:var(--text)}
-#restoreGroup:disabled{display:none}
 #suggestion #onePanel .proposal{padding-top:4px}
 
 .livebar,.liveinfo,.liveactions{display:flex;align-items:center;flex-wrap:wrap}
@@ -375,8 +398,8 @@ td:last-child,th:last-child{text-align:right}
 
 #termPlan{margin-top:12px;padding:14px 16px;background:#f4f7ff;border-radius:12px}
 #termPlan .params{margin:0;gap:10px}
-#termPlan label{flex:1;min-width:0;white-space:nowrap;font-size:13px}
-#termPlan input,#termPlan select{margin-top:7px;max-width:100%;min-width:0;width:100%;display:block;background:white;padding:7px 9px;height:40px;border-radius:8px;border:1px solid #ced8ee}
+#termPlan label{font-size:13px}
+#termPlan input,#termPlan select{border-color:#ced8ee}
 #termPlan small{display:block;color:var(--muted);font-size:13px}
 .termLinks{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;margin:10px 0 6px}
 .termLinks button{font-size:13px}
