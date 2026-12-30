@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f7fc">
+<title>双色球助手 · 号码兑奖与组合生成</title>
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header><div class="shell bar">
+<a class="brand" href="./"><img width="39" src="logo.svg" alt="">双色球助手</a>
+<nav aria-label="主要功能"><a href="#check" aria-current="page"><i data-i="ticket"></i>号码兑奖</a><a href="#generate"><i data-i="shuffle"></i>组合生成</a></nav>
+<button class="help muted" id="rules"><i data-i="book"></i>玩法说明</button>
+</div></header>
+<main class="shell">
+<div id="loading" class="box">正在读取开奖数据…</div>
+<div id="site" hidden>
+<section class="banner">
+<div class="drawtop"><h1 id="which">最新开奖</h1><button id="issue" aria-label="选择开奖期号"></button><span id="date"></span></div>
+<div class="drawbottom"><div class="balls" id="winning"></div><div class="pool">奖池余额<div id="pool"></div></div></div>
+</section>
+<div id="check" class="layout">
+<section class="box inputbox">
+<div class="panelhead"><h2>我的号码</h2><div class="toggle" id="entry"><button aria-pressed="true">点选号码</button><button aria-pressed="false">批量输入</button></div></div>
+<div id="manual">
+<div class="labelrow red"><b>红球</b>选择 6 个<span id="redCount"></span></div>
+<div class="picks" id="reds" role="group" aria-label="选择六个红球"></div>
+<div class="labelrow blue"><b>蓝球</b>选择 1 个<span id="blueCount"></span></div>
+<div class="picks blue" id="blues" role="group" aria-label="选择一个蓝球"></div>
+<div class="selection"><div id="selected" class="balls" aria-live="polite"></div>
+<div class="tools"><button id="random" class="secondary"><i data-i="dice"></i>机选</button><button data-clear class="muted"><i data-i="trash"></i>清空</button></div></div>
+</div>
+<div id="paste" hidden>
+<div class="labelrow">每行一注，前 6 个为红球，最后 1 个为蓝球</div>
+<textarea id="text" rows="8" aria-label="批量号码" placeholder="01 06 12 19 26 32 + 08&#10;03 07 15 21 27 33 + 11" maxlength="5000"></textarea>
+<div class="selection"><span>支持空格或逗号分隔，最多 100 注</span><button data-clear class="muted"><i data-i="trash"></i>清空</button></div>
+</div>
+<div class="error" id="error" role="alert"></div>
+<button class="primary" id="verify"><i data-i="scan"></i>立即兑奖</button>
+</section>
+<aside class="box history"><div class="panelhead"><h2>往期开奖</h2><button id="archive" class="muted">全部记录<i data-i="right"></i></button></div><div id="recent"></div></aside>
+</div>
+<div id="generate" hidden class="layout">
+<section class="box generator">
+<div class="panelhead"><h2>生成组合</h2><span class="muted" id="through"></span></div>
+<div class="params"><label>统计范围<select id="period"></select></label><label>生成方式<select id="strategy"><option value="mix">冷热搭配</option><option value="freq">频次加权</option><option value="gap">遗漏加权</option><option value="random">均匀随机</option></select></label><label>组合数量<select id="size"><option>1</option><option>3</option><option selected>5</option><option>10</option></select></label></div>
+<p id="explain"></p>
+<button class="primary" id="run"><i data-i="shuffle"></i>重新生成</button>
+<div class="panelhead resulthead"><h3>参考组合</h3><button class="secondary" id="copyall"><i data-i="copy"></i>全部复制</button></div>
+<div id="picks" aria-live="polite"></div>
+<p class="fine">每期独立开奖，任意一注中一等奖的概率均为 1 / 17,721,088。历史数据只影响组合的生成方式，不能提高中奖概率。</p>
+</section>
+<aside class="box stats">
+<div class="panelhead"><h2>号码统计</h2><div class="toggle" id="colors"><button aria-pressed="true">红球</button><button aria-pressed="false">蓝球</button></div></div>
+<p id="window"></p><div class="statshead"><span>号码</span><button id="freq">出现次数 ↓</button><button id="gap">遗漏期数</button></div>
+<div id="distribution" tabindex="0" aria-label="号码统计详情"></div>
+</aside>
+</div>
+<footer><span>数据来自 <a href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/" target="_blank" rel="noopener">中国福彩网<i data-i="out"></i></a> · <a id="detail" target="_blank" rel="noopener">本期开奖公告</a></span><span>仅供核对与统计，兑奖以官方公告为准 · 理性购彩</span></footer>
+</div>
+</main>
+<dialog id="modal" aria-labelledby="title"><div class="dlghead"><h2 id="title"></h2><button id="close" aria-label="关闭"><i data-i="x"></i></button></div><div id="body"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
