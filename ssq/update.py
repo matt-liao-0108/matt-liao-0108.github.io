@@ -22,6 +22,17 @@ def money(value):
     return int(value) or None
 
 
+def basic_prize(value):
+    """CWL sometimes lists the total including a separately identified promotion."""
+    match = re.fullmatch(r"([0-9]+)（含(?:加|派)奖([0-9]+)）", str(value))
+    if not match:
+        return money(value)
+    total, extra = map(int, match.groups())
+    if total <= extra:
+        raise ValueError("Invalid promotional amount")
+    return total - extra
+
+
 def normalize(row):
     if row["name"] != "双色球":
         raise ValueError("Unexpected lottery")
@@ -29,7 +40,7 @@ def normalize(row):
     prizes = []
     for n in range(1, 7):
         grade = grades[n]
-        amount = money(grade["typemoney"])
+        amount = basic_prize(grade["typemoney"])
         if amount is None and (n > 2 or str(grade["typenum"]) != "0"):
             raise ValueError(f"Missing grade {n} payout in {row['code']}")
         prizes.append(amount)
@@ -44,6 +55,10 @@ def normalize(row):
             special = True
         else:
             raise ValueError(f"Incomplete 福运奖 record: {row['code']}")
+    if row["code"] >= "2026014" and special is None:
+        raise ValueError(f"Missing 福运奖 status: {row['code']}")
+    if prizes[2:] != [3000, 200, 10, 5]:
+        raise ValueError(f"Check fixed prizes: {row['code']}")
     return {
         "issue": row["code"], "date": row["date"][:10],
         "reds": list(map(int, row["red"].split(","))), "blue": int(row["blue"]),
@@ -103,6 +118,8 @@ def refresh(history):
     fresh = fetch(30)
     if fresh[-1]["issue"] > latest:
         fresh = fetch(500)
+    if fresh[-1]["issue"] > latest:
+        raise ValueError("No overlap with the verified history")
     if fresh[0]["issue"] < latest:
         raise ValueError(f"CWL returned stale results, keeping {latest}")
     existing = {d["issue"]: d for d in history}
@@ -124,6 +141,7 @@ def main():
         tmp = OUTPUT.with_suffix(".json.tmp")
         tmp.write_text("[\n" + payload + "\n]\n", encoding="utf-8")
         tmp.replace(OUTPUT)
+    print(f"Checked CWL at {datetime.now(BEIJING).isoformat(timespec='seconds')}")
     print(f"SSQ {result[0]['issue']} | {len(result)} draws | +{len(result) - len(history)}")
 
 
