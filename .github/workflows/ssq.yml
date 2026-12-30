@@ -14,7 +14,8 @@ on:
     paths:
       - 'ssq/update.py'
       - 'ssq/update_sx.py'
-      - 'ssq/tests/test_update.py'
+      - 'ssq/update_details.py'
+      - 'ssq/tests/test_*.py'
       - '.github/workflows/ssq.yml'
 
 permissions:
@@ -34,7 +35,7 @@ jobs:
         with:
           ref: main
       - name: Test draw validation and promotion parsing
-        run: python3 -B -m unittest discover -s ssq/tests -p 'test_update.py'
+        run: python3 -B -m unittest discover -s ssq/tests -p 'test_*.py'
       - name: Check official draw announcements
         run: |
           for attempt in 1 2 3; do

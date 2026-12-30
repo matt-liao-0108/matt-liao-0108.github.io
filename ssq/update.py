@@ -4,6 +4,7 @@ import re
 import subprocess
 import os
 import update_sx
+import update_details
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -164,7 +165,8 @@ def main():
             raise
         site = '陕西福彩'
         try:
-            result = update_sx.refresh(history, validate)
+            result = update_details.enrich(update_sx.refresh(history, validate))
+            validate(result)
         except (subprocess.SubprocessError, KeyError, ValueError, TypeError) as secondary:
             report_failure('Shaanxi', secondary)
             raise
